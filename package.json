@@ -1,0 +1,81 @@
+{
+  "name": "duespilot-ai",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "dev": "node scripts/dev.js",
+    "dev:local": "node scripts/dev.js --local",
+    "dev:attendance": "node scripts/dev.js",
+    "build": "vite build frontend",
+    "start": "node backend/server.js",
+    "attendance:gateway": "node backend/attendanceGateway.js",
+    "db:workforce": "node backend/scripts/init-workforce.js",
+    "db:init": "node backend/scripts/init.js",
+    "db:migrate-local": "node backend/scripts/migrate-local.js",
+    "db:bind-mailbox": "node backend/scripts/bind.js",
+    "db:seed": "node backend/scripts/seed.js",
+    "diagnose:integrations": "node scripts/diagnose-integrations.js",
+    "test": "node --import ./tests/offline.js --test tests/*.test.js",
+    "test:integration": "node --import ./tests/qa.js --test --test-concurrency=1 tests/integration.js tests/*.integration.js",
+    "test:workforce-clock": "node --import ./tests/qa.js tests/workforce-clock.js",
+    "test:browser": "node --import ./tests/qa.js tests/browser.js",
+    "test:ai": "node tests/live-ai.js",
+    "test:mail": "node backend/scripts/check-mail.js",
+    "test:accessibility": "node --import ./tests/qa.js tests/ui-redesign.js after",
+    "test:coverage": "node --import ./tests/qa.js --experimental-test-coverage --test-coverage-include=\"backend/**/*.js\" --test --test-concurrency=1 tests/*.test.js tests/integration.js tests/*.integration.js",
+    "db:qa": "node --import ./tests/qa.js backend/scripts/init.js",
+    "benchmark": "node tests/benchmark.js",
+    "lint": "eslint eslint.config.js tests/offline.js tests/qa.js tests/accessibility.js tests/agent-security.integration.js --max-warnings=0",
+    "lint:all": "eslint backend frontend/src frontend/vite.config.js scripts tests eslint.config.js --max-warnings=0",
+    "format:check": "prettier --check package.json eslint.config.js \"docs/**/*.md\" README.md SECURITY.md tests/qa.js tests/offline.js"
+  },
+  "dependencies": {
+    "@google/genai": "^3.7.0",
+    "bcryptjs": "^3.0.3",
+    "csv-parse": "^7.0.3",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.5",
+    "express-session": "^1.19.0",
+    "helmet": "^8.3.0",
+    "imapflow": "^2.12.2",
+    "lucide-react": "^1.88.0",
+    "mailparser": "^3.15.2",
+    "multer": "^2.5.0",
+    "mysql2": "^3.26.1",
+    "node-cron": "^4.6.0",
+    "nodemailer": "^10.6.4",
+    "pdf-parse": "^2.4.5",
+    "pdfkit": "^0.21.0",
+    "qrcode": "^1.5.4",
+    "razorpay": "^2.9.8",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.7",
+    "whatsapp-web.js": "^1.34.8",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.16.0",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.2",
+    "supertest": "^7.3.2",
+    "@playwright/test": "^1.65.2",
+    "vite": "^8.4.1",
+    "@vitejs/plugin-react": "^6.3.1"
+  },
+  "overrides": {
+    "whatsapp-web.js": {
+      "unzipper": "0.12.5"
+    },
+    "@puppeteer/browsers": "3.3.1",
+    "chromium-bidi": "161.0.8209-0",
+    "glob": "15.0.3"
+  }
+}

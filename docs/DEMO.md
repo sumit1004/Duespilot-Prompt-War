@@ -1,0 +1,11 @@
+# Safe interactive evaluation walkthrough
+
+Start the application with `npm run dev:local` and open the landing page. Select **Explore Demo**. The server creates a short-lived, separately authorized Demo Mode session and a fresh synthetic **Horizon Digital** workspace, then opens the existing dashboard without registration, Gmail, Gemini, Razorpay or WhatsApp setup.
+
+The persistent banner identifies the mode: **“Demo Mode — Sample data. No real messages or payments.”** Use **Run Demo Workflow** to run the real deterministic recovery path against an overdue synthetic invoice, simulate a buyer request for a payment link, reconcile a controlled demo payment event and create the next owner-review state. **Simulate Buyer Reply** runs only the synthetic inbound-reply step. **Reset Demo** replaces only the current synthetic workspace. **Exit Demo** clears the demo session; an owner session in another browser remains independent.
+
+Explore Overview, Receivables, Inbox, Recovery, Workforce, Tasks, Attendance, Payroll, Cash Flow, Reports, Activity and Copilot. Supported demo Copilot examples are `show pending invoices`, `show today's attendance`, `show pending salaries`, `show open tasks`, `show business summary` and `generate business report`. These use existing deterministic application logic against the demo database rows; unsupported or mutating instructions are rejected server-side.
+
+All demo buyers, workers, invoices, conversations, payroll, attendance, cash inputs and activity are fictional and generated per session. Synthetic settlements use isolated Demo/Test ledger rows and never contribute to live totals. Demo integrations are redacted and disabled. Gmail, WhatsApp Web/Chromium, Meta Cloud, Gemini and Razorpay service boundaries reject demo sends, connections and provider calls. Background jobs exclude demo businesses, and demo uploads, outbound communication, real GPS confirmation and real payment transactions are not available.
+
+For a reproducible QA walkthrough, use a schema ending in `_qa` or `_test`, run `npm run db:qa`, then the existing integration/browser/accessibility commands. Do not point evaluation at the owner’s business schema or publish provider credentials. The tracked synthetic invoice and worker fixtures remain available under `frontend/public/samples/` for local import testing outside Demo Mode.
