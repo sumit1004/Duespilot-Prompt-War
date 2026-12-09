@@ -12,4 +12,4 @@ For a reproducible QA walkthrough, use a schema ending in `_qa` or `_test`, run 
 
 ### Current verification status
 
-The browser test contains assertions for Demo entry, isolation, workflow, reset, exit and session restoration. The latest local attempt could not enter Demo Mode because its isolated QA MySQL connection timed out at `127.0.0.1:3306`; the end-to-end demo is not claimed as freshly verified for the current checkout. Run the commands in [Testing](TESTING.md) after starting MySQL.
+The browser suite exercises Demo entry, two isolated visitor sessions, the recovery workflow, Copilot, reset, anonymous exit and restoration of an authenticated owner session. See [Testing](TESTING.md) for the verified commit and local results. The automated journey uses the isolated QA database and simulated provider effects.

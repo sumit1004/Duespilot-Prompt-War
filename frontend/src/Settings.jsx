@@ -150,7 +150,7 @@ export function Settings({category}) {
           <div className="buttons">
             <Badge>{s.transport === 'Gmail' ? 'Connected' : s.email?.label || 'Not connected'}</Badge>
             <details className="dp-overflow">
-              <summary aria-label="••• Gmail actions">•••</summary>
+              <summary>Gmail actions</summary>
               <Button
                 kind="quiet"
                 disabled={gmailBusy || s.transport !== 'Gmail'}
@@ -459,7 +459,7 @@ function AiEngineCard({ ai, busy, setBusy, setErr, refresh, notify }) {
         <div className="buttons">
           <Badge>{ai.connectionStatus}</Badge>
           <details className="dp-overflow">
-            <summary aria-label="••• Gemini AI actions">•••</summary>
+            <summary>Gemini AI actions</summary>
             <Button
               type="button"
               kind="quiet"
@@ -548,7 +548,7 @@ function RazorpaySettingsCard({ p, busy, setBusy, setErr, refresh, notify, onOpe
           <Badge>{p.status}</Badge>
           {p.authorized && (
             <details className="dp-overflow">
-              <summary aria-label="••• Razorpay actions">•••</summary>
+              <summary>Razorpay actions</summary>
               <Button type="button" kind="quiet" onClick={onOpenGuide}>
                 <HelpCircle size={14} /> Setup instructions
               </Button>
@@ -860,7 +860,7 @@ function WhatsAppSettingsCard({ initialWa, refresh, notify }) {
         <div className="buttons">
           <span className={'wf-pill ' + statusClass}>{statusLabel}</span>
           <details className="dp-overflow">
-            <summary aria-label="••• WhatsApp actions">•••</summary>
+            <summary>WhatsApp actions</summary>
             <Button type="button" kind="quiet" onClick={() => setShowDiagnostics(true)}>
               Troubleshooting details
             </Button>

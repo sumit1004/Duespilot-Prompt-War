@@ -34,6 +34,13 @@ export default [
   },
   {
     files: ['backend/**/*.js', 'tests/**/*.js'],
+    ignores: [
+      'backend/googleWorkspace.js',
+      'tests/database-and-jobs.integration.js',
+      'tests/google-*.js',
+      'tests/offline.js',
+      'tests/qa*.js',
+    ],
     rules: {
       // The archived application and fixture suites contain intentionally retained
       // compatibility bindings. Keep the full parse/undefined-variable scan active

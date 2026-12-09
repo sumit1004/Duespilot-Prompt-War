@@ -137,7 +137,7 @@ try {
     if (capture) await page.screenshot({ path: dest + '/' + route.replace('/', '-') + '.png' })
     await auditPage(page, route, errors)
     if (phase === 'after') {
-      if (route === 'integrations') {
+      if (route === 'settings/integrations') {
         await page.getByRole('heading', { name: 'Connect Google Workspace' }).waitFor()
         for (const label of ['Google Sheets', 'Google Drive', 'Google Calendar', 'Google Docs'])
           await page.getByText(label, { exact: true }).waitFor()
@@ -151,15 +151,18 @@ try {
         await voiceControl.waitFor()
         assert.equal((await voiceControl.innerText()).trim(), 'Speak')
       }
-      if (route === 'integrations') {
+      if (route === 'settings/integrations') {
         for (const label of ['Gmail actions', 'Gemini AI actions', 'WhatsApp actions']) {
-          const actionsControl = page.getByRole('button', {
-            name: `••• ${label}`,
-            exact: true,
-          })
+          // Use the native disclosure element, whose role varies by browser.
+          const actionsControl = page.locator('summary').and(page.getByText(label, { exact: true }))
           await actionsControl.waitFor()
-          assert.equal((await actionsControl.innerText()).trim(), '•••', label)
-          assert.ok((await actionsControl.getAttribute('aria-label')).includes('•••'), label)
+          assert.equal((await actionsControl.innerText()).trim(), label)
+          const disclosureOpen = () => actionsControl.evaluate((el) => el.parentElement.open)
+          assert.equal(await disclosureOpen(), false, label)
+          await actionsControl.press('Enter')
+          assert.equal(await disclosureOpen(), true, label)
+          await actionsControl.press('Space')
+          assert.equal(await disclosureOpen(), false, label)
         }
       }
       if (route === 'reports')

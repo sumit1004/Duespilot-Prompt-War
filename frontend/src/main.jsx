@@ -1,23 +1,42 @@
-import React, { useState, useEffect, useRef } from 'react'
+import React, { Suspense, lazy, useState, useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { X } from 'lucide-react'
 import { AppContext, api, Load } from './common'
 import { Landing, AuthPage } from './Public'
 import { Layout, Overview, Invoices, RecoveryPage } from './Workspace'
-import { Detail, InboxPage } from './Detail'
-import { Business, AttendanceLink } from './Operations'
-import { Workforce } from './Workforce'
-import { Settings } from './Settings'
 import { PaymentStatus } from './PaymentStatus'
 import './styles.css'
 import './design.css'
-function Legacy({to}){
- const {search,hash}=useLocation()
- const settings={whatsapp:'integrations',gmail:'integrations',ai:'integrations',razorpay:'integrations',workforce:'automation',recovery:'automation',attendance:'attendance','owner-commands':'owner',reports:'reports',account:'account'}
- const category=settings[hash.slice(1)]
- if(!to&&!category)return <Settings key="general" category="general"/>
- return <Navigate replace to={{pathname:to||'/app/settings/'+category,search,hash}}/>
+
+const Detail = lazy(() => import('./Detail').then(({ Detail }) => ({ default: Detail })))
+const InboxPage = lazy(() => import('./Detail').then(({ InboxPage }) => ({ default: InboxPage })))
+const Business = lazy(() => import('./Operations').then(({ Business }) => ({ default: Business })))
+const AttendanceLink = lazy(() =>
+  import('./Operations').then(({ AttendanceLink }) => ({ default: AttendanceLink })),
+)
+const Workforce = lazy(() =>
+  import('./Workforce').then(({ Workforce }) => ({ default: Workforce })),
+)
+const Settings = lazy(() => import('./Settings').then(({ Settings }) => ({ default: Settings })))
+
+function Legacy({ to }) {
+  const { search, hash } = useLocation()
+  const settings = {
+    whatsapp: 'integrations',
+    gmail: 'integrations',
+    ai: 'integrations',
+    razorpay: 'integrations',
+    workforce: 'automation',
+    recovery: 'automation',
+    attendance: 'attendance',
+    'owner-commands': 'owner',
+    reports: 'reports',
+    account: 'account',
+  }
+  const category = settings[hash.slice(1)]
+  if (!to && !category) return <Settings key="general" category="general" />
+  return <Navigate replace to={{ pathname: to || '/app/settings/' + category, search, hash }} />
 }
 function App() {
   const [user, setUser] = useState(undefined),
@@ -58,11 +77,20 @@ function App() {
     timer.current = setTimeout(() => setToast(null), 8000)
   }
   return (
-    <AppContext.Provider value={{ user, setUser, setAuthUser, notify, refreshVersion, setRefreshVersion }}>
+    <AppContext.Provider
+      value={{ user, setUser, setAuthUser, notify, refreshVersion, setRefreshVersion }}
+    >
       <Routes>
         <Route path="/" element={<Landing />} />
         <Route path="/login" element={<AuthPage key="login" />} />
-        <Route path="/attendance" element={<AttendanceLink/>}/>
+        <Route
+          path="/attendance"
+          element={
+            <Suspense fallback={<Load />}>
+              <AttendanceLink />
+            </Suspense>
+          }
+        />
         <Route path="/signup" element={<AuthPage key="signup" signup />} />
         <Route path="/payment/status" element={<PaymentStatus />} />
         <Route
@@ -90,17 +118,25 @@ function App() {
           <Route path="workforce/attendance" element={<Workforce section="attendance" />} />
           <Route path="workforce/payroll" element={<Workforce section="payments" />} />
           <Route path="workforce/notifications" element={<Workforce section="notifications" />} />
-          <Route path="workforce/automation" element={<Legacy to="/app/settings/automation"/>} />
+          <Route path="workforce/automation" element={<Legacy to="/app/settings/automation" />} />
           <Route path="business" element={<Business section="copilot" />} />
           <Route path="cash-flow" element={<Business section="cash" />} />
           <Route path="reports" element={<Business section="reports" />} />
           <Route path="activity" element={<Business section="activity" />} />
-          <Route path="settings" element={<Legacy/>}/>
- {['integrations','automation','attendance','owner','reports','account'].map(category=><Route key={category} path={'settings/'+category} element={<Settings key={category} category={category}/>}/>)}
- <Route path="impact" element={<Business section="impact"/>}/>
- <Route path="workforce/assistant" element={<Legacy to="/app/copilot"/>}/>
- <Route path="receivables" element={<Legacy to="/app/invoices"/>}/>
- <Route path="insights" element={<Legacy to="/app/cash-flow"/>}/>
+          <Route path="settings" element={<Legacy />} />
+          {['integrations', 'automation', 'attendance', 'owner', 'reports', 'account'].map(
+            (category) => (
+              <Route
+                key={category}
+                path={'settings/' + category}
+                element={<Settings key={category} category={category} />}
+              />
+            ),
+          )}
+          <Route path="impact" element={<Business section="impact" />} />
+          <Route path="workforce/assistant" element={<Legacy to="/app/copilot" />} />
+          <Route path="receivables" element={<Legacy to="/app/invoices" />} />
+          <Route path="insights" element={<Legacy to="/app/cash-flow" />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

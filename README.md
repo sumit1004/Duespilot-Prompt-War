@@ -1,6 +1,8 @@
 # DuesPilot AI
 
-**Less chasing. More doing.** An autonomous receivables and workforce operations agent for small businesses.
+**An autonomous receivables agent for Indian small-business owners.** DuesPilot follows up on overdue invoices, verifies payment outcomes and coordinates workforce tasks.
+
+[![Stable quality workflow](https://github.com/sumit1004/Duespilot-Prompt-War/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/sumit1004/Duespilot-Prompt-War/actions/runs/48363186466)
 
 [Try the application](https://duespilot.herositepro.com/) · [Interactive demo guide](docs/DEMO.md) · [Agent architecture](docs/AGENT_DESIGN.md) · [Security](SECURITY.md) · [Testing](docs/TESTING.md)
 
@@ -10,7 +12,7 @@
 
 The prototype uses Google Gemini for bounded reasoning, Google Antigravity for AI-assisted engineering, Gmail for buyer communication, and a MySQL-backed execution layer for persistent business state. The public demo uses synthetic records and simulated provider events, not real customer data or money.
 
-**Release status:** Core workflows have prior isolated regression evidence and a hosted login was previously exercised. The MilesWeb automatic-worker startup issue remains unresolved; public availability depends on the running backend. The latest local changes require release verification before deployment. See [current verification evidence](docs/EVALUATION_EVIDENCE.md) and [Google ecosystem](#google-ecosystem).
+**Release status.** The stable source is tagged `v1.0.0-stable`. The hosted landing page and database readiness responded during read-only checks. Attendance readiness and organizer approval for the MilesWeb URL remain outstanding. For a two-minute walkthrough, select **Explore Demo**, select **Run Demo Workflow**, then review the invoice activity and simulated payment before exiting.
 
 ## Contents
 
@@ -202,22 +204,22 @@ The following inventory describes core capabilities represented in the existing 
 
 Google technology is central to the system's interpretation layer and development workflow. MySQL remains the source of truth for operational and financial data.
 
-| Google technology            | Role                                                                                   | Current implementation status                                               |
-| ---------------------------- | -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| Google Antigravity           | AI-assisted development, debugging, testing and iteration                              | Development tool used; not a runtime service                                |
-| Gemini API (`@google/genai`) | Bounded reply interpretation, structured tool arguments, Copilot and PDF understanding | Core implementation; live use requires configured model/key                 |
-| Gmail                        | Real buyer communication through SMTP/IMAP                                             | Core implementation; authorized mailbox and network access required         |
-| Gemini image understanding   | Invoice photo extraction from JPG, PNG and WebP using review pipeline                  | Implemented; image fixtures pass, DB-backed browser journey remains blocked |
-| Google AI Studio             | Model/prompt experimentation and API-key setup                                         | Developer tooling; only claim specific usage if actually performed          |
-| Firebase Authentication      | Google sign-in with MySQL identity mapping and existing sessions                       | Implemented; Firebase project and Admin SDK configuration required          |
-| Google Sheets API            | Invoice/worker import and report export                                                | Implemented; OAuth consent and Sheets API configuration required            |
-| Google Drive API             | Authorized document import and report storage                                          | Implemented; OAuth consent and Drive API configuration required             |
-| Google Calendar API          | Per-record payment commitments, task deadlines and follow-ups                          | Implemented; automatic synchronization is deferred                          |
-| Gemini Audio                 | Hindi/English/Hinglish speech-to-text Copilot                                          | Implemented; microphone permission and Gemini configuration required        |
-| Google Maps                  | Optional attendance and geofence visualization                                         | Implemented; restricted Maps key configuration required                     |
-| Google Docs API              | Editable business and recovery reports                                                 | Implemented; OAuth consent and Docs API configuration required              |
-| Firebase Cloud Messaging     | Optional business-event notifications                                                  | Deferred; no registration or delivery control is claimed                    |
-| Gmail REST API               | Optional per-workspace OAuth mail adapter                                              | Deferred; existing SMTP/IMAP remains supported                              |
+| Google technology            | Role                                                                                   | Current implementation status                                                       |
+| ---------------------------- | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Google Antigravity           | AI-assisted development, debugging, testing and iteration                              | Development tool used; not a runtime service                                        |
+| Gemini API (`@google/genai`) | Bounded reply interpretation, structured tool arguments, Copilot and PDF understanding | Core implementation; live use requires configured model/key                         |
+| Gmail                        | Real buyer communication through SMTP/IMAP                                             | Core implementation; authorized mailbox and network access required                 |
+| Gemini image understanding   | Invoice photo extraction from JPG, PNG and WebP using review pipeline                  | Implemented; the isolated browser test decodes the photo and verifies manual review |
+| Google AI Studio             | Model/prompt experimentation and API-key setup                                         | Developer tooling; only claim specific usage if actually performed                  |
+| Firebase Authentication      | Google sign-in with MySQL identity mapping and existing sessions                       | Implemented; Firebase project and Admin SDK configuration required                  |
+| Google Sheets API            | Invoice/worker import and report export                                                | Implemented; OAuth consent and Sheets API configuration required                    |
+| Google Drive API             | Authorized document import and report storage                                          | Implemented; OAuth consent and Drive API configuration required                     |
+| Google Calendar API          | Per-record payment commitments, task deadlines and follow-ups                          | Implemented; automatic synchronization is deferred                                  |
+| Gemini Audio                 | Hindi/English/Hinglish speech-to-text Copilot                                          | Implemented; microphone permission and Gemini configuration required                |
+| Google Maps                  | Optional attendance and geofence visualization                                         | Implemented; restricted Maps key configuration required                             |
+| Google Docs API              | Editable business and recovery reports                                                 | Implemented; OAuth consent and Docs API configuration required                      |
+| Firebase Cloud Messaging     | Optional business-event notifications                                                  | Deferred; no registration or delivery control is claimed                            |
+| Gmail REST API               | Optional per-workspace OAuth mail adapter                                              | Deferred; existing SMTP/IMAP remains supported                                      |
 
 **Integration design:** Google sign-in is separate from Workspace authorization. Workspace actions require explicit OAuth consent, least-privilege scopes, workspace-scoped resource access and protected server-side token storage. MySQL remains the business source of truth. No Firestore migration is required. Live use still requires owner credentials and provider verification. No Google Cloud hosting, ADK, Genkit or Vertex AI usage is claimed.
 
@@ -301,29 +303,13 @@ See [SECURITY.md](SECURITY.md), [agent design](docs/AGENT_DESIGN.md) and [requir
 
 ## Verification evidence
 
-**Current local verification, 9 December 2026.** These results apply to the current uncommitted checkout at `ba71c8570ee313f3ff64f6f05456c4eccbf34dd8`. They are not a GitHub Actions result, hosted release, or external-provider verification.
+The protected release is commit `cb1420ab9df3b0a62022db210595f07816ab5bd8` (`v1.0.0-stable`). It passed GitHub Actions runs [48361717545](https://github.com/sumit1004/Duespilot-Prompt-War/actions/runs/48361717545) and [48363186466](https://github.com/sumit1004/Duespilot-Prompt-War/actions/runs/48363186466) with 108 combined tests. The local candidate adds regression coverage for QA isolation, schema preservation, scheduled recovery, Google Workspace and Firebase sign-in.
 
-| Check                            | Current result                                                                              | Evidence boundary                                                                                  |
-| -------------------------------- | ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| Offline unit suite               | 56 passed, 0 failed                                                                         | `npm test`; provider access disabled.                                                              |
-| Isolated integration suite       | 52 passed, 0 failed or skipped                                                              | `duespilot_final_qa` on loopback only.                                                             |
-| Combined backend coverage        | 108 passed; 77.88% lines, 70.77% branches, 76.48% functions                                 | `npm run test:coverage`; below aspirational coverage targets.                                      |
-| Lint and formatting              | Passed                                                                                      | `npm run lint:all`; `npm run format:check`.                                                        |
-| Production build                 | Passed                                                                                      | 2,239 modules; largest minified chunk is 513.18 kB and triggers a size warning.                    |
-| Generated frontend marker scan   | Passed                                                                                      | 9 generated assets.                                                                                |
-| Browser regression               | Passed                                                                                      | Playwright run against isolated QA data.                                                           |
-| Accessibility                    | 0 automated axe violations                                                                  | Three integration overflow summaries retain manual-review notices; see [testing](docs/TESTING.md). |
-| Dependency audits                | `npm audit`: 0; `npm audit --omit=dev`: 0                                                   | Registry reached successfully for this run.                                                        |
-| Benchmark                        | Helpers median 0.0313 ms / p95 0.0552 ms; health median 0.4010 ms / p95 4.0081 ms; 0 errors | 100,000 helper iterations and 100 loopback requests; local microbenchmark only.                    |
-| GitHub Actions and live services | Not rerun / not live-verified                                                               | No push, deployment or real provider credentials used.                                             |
-
-Regression scenarios include cross-workspace tool selection, arbitrary model-text rejection in automatic mode, forged payment signatures, duplicate captures, partial/full payment and refund handling, upload isolation, attendance token checks, scheduled jobs, WhatsApp lifecycle, stale approvals, and isolated demo entry/reset/exit. See [testing](docs/TESTING.md) and [traceability](docs/TRACEABILITY.md).
-
-See [PromptWars evaluation evidence](docs/EVALUATION_EVIDENCE.md) for the six-parameter evidence matrix, measured limits, and current feature status.
+See [testing](docs/TESTING.md) for the exact commands, coverage and local candidate results. See [evaluation evidence](docs/EVALUATION_EVIDENCE.md) for the six evaluation criteria and evidence limits.
 
 ## Run locally
 
-Requirements: Node.js 22.13+ (a compatible supported LTS version is recommended), MySQL 8 or verified compatible MariaDB, npm and a dedicated local database. Run from the repository root.
+Requirements: Node.js 24.12.0 or newer (CI uses 24.15.0), MySQL 8 or verified compatible MariaDB, npm and a dedicated local database. Run from the repository root.
 
 ```powershell
 npm ci
@@ -374,7 +360,7 @@ Use a local isolated schema ending in `_qa` or `_test`. Never run the QA harness
 
 The single-server design serves `frontend/dist` through Express alongside the APIs. A hosted deployment needs persistent runtime, private database connectivity, HTTPS, a securely configured reverse proxy, authorized provider credentials and a single active scheduler.
 
-The newer local checkout reports optional `DB_SOCKET_PATH` for MariaDB Unix sockets, restricted `TRUST_PROXY`, hosted attendance readiness and missing-build diagnostics. Preserve TCP defaults for Windows and use environment-specific configuration in hosting. Do not copy production secrets into local QA. Check `/health/live`, `/health/ready` and, on the updated release, `/health/attendance`. Use `npm start`, not `npm run dev`, for the hosted worker.
+The application supports optional `DB_SOCKET_PATH` for MariaDB Unix sockets, restricted `TRUST_PROXY`, hosted attendance readiness and missing-build diagnostics. Preserve TCP defaults for Windows and use environment-specific configuration in hosting. Do not copy production secrets into local QA. Check `/health/live`, `/health/ready` and, on the updated release, `/health/attendance`. Use `npm start`, not `npm run dev`, for the hosted worker.
 
 Known release limits:
 

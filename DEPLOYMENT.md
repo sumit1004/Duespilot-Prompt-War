@@ -60,6 +60,18 @@ From a second device, verify that anonymous users encounter Access, sign in with
 
 ## Hosting assessment
 
+### Owner-approved release and rollback
+
+Verify the submission form's hosting requirement before choosing a destination. The current public URL uses MilesWeb. If the form requires Cloud Run, obtain organizer confirmation before submitting any MilesWeb URL. A Cloud Run migration would need separately verified database connectivity, durable WhatsApp session storage and scheduling that works with the selected instance lifecycle.
+
+1. Record the currently deployed commit and keep its release directory, built assets and private configuration intact. The stable source fallback is `cb1420ab9df3b0a62022db210595f07816ab5bd8` (`v1.0.0-stable`). Back up the database and record where the uploads and linked-device sessions are kept.
+2. After the owner approves a candidate with successful CI, stage that exact commit in a separate release directory on the authorized host. Run `git rev-parse HEAD` and compare it with the approved SHA. Build with Node.js 24.15.0 using `npm ci` and `npm run build`.
+3. Point the release at the existing private environment, storage and MySQL socket. Keep one active scheduler and WhatsApp process. This candidate needs no schema migration. Switch the mPanel application root to the staged release and start it with `npm start`.
+4. Verify `/health/live`, `/health/ready` and the configured `/health/attendance` endpoint. In a fresh browser, verify landing, Demo entry, simulated recovery and payment, Copilot, reset and exit at mobile and desktop sizes. Verify owner login and integration status with owner authorization. Use controlled accounts for separately authorized live provider checks.
+5. If a required smoke check fails, stop the candidate worker, point mPanel back at the recorded release directory and start the previous build with its saved configuration. Recheck the same health URLs and critical workflow. This rollback retains the database and stored sessions. Resolve any hosting supervisor issue before promising unattended availability.
+
+If the previous build predates the Workspace OAuth fix, disable new Workspace authorization by removing its client configuration before running that build. A previously exposed Google OAuth client secret should be rotated before restoring OAuth on a fixed build.
+
 Render Free blocks outbound SMTP on 465 and 587. Railway restricts SMTP to Pro and above. Vercel Functions have bounded invocation durations. These options do not meet this implementation's combined Gmail and continuous-worker requirements. No cloud host egress was tested. The verified networking path is this machine. [Render](https://render.com/docs/free) · [Railway](https://docs.railway.com/networking/outbound-networking) · [Vercel](https://vercel.com/docs/functions/limitations)
 
 For an always-on server, verify both Gmail logins, Gemini (`Settings → AI Engine → Test AI Connection`), database access, storage restoration and the real mail round trip on that host before switching the hostname. Configure `FRONTEND_URL` and `PUBLIC_BASE_URL` cleanly (both loopback `localhost`/`127.0.0.1` ports are permitted automatically in local non-HTTPS dev). An uncertain send requires checking Gmail Sent before any retry. A missing reply requires checking sender, invoice reference or headers, the last successful sync, and whether the backend is running.

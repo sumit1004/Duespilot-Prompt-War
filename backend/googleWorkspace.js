@@ -151,7 +151,12 @@ router.post('/calendar/events',providerLimit,async(req,res)=>{
   const apiUrl='https://www.googleapis.com/calendar/v3/calendars/primary/events'+(old?'/'+encodeURIComponent(old.provider_event_id):'')
   let result
   try{result=await googleCall(apiUrl,token,{method:old?'PUT':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(event)})}
-  catch(error){if(!old&&error.status===409){result=await googleCall(apiUrl+'/'+encodeURIComponent(event.id),token,{method:'GET'}) ;result=await googleCall(apiUrl+'/'+encodeURIComponent(event.id),token,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(event)})}else throw error}
+  catch(error){
+    if(old || error.status!==409) throw error
+    const eventUrl=apiUrl+'/'+encodeURIComponent(event.id)
+    await googleCall(eventUrl,token,{method:'GET'})
+    result=await googleCall(eventUrl,token,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(event)})
+  }
   await query('INSERT INTO google_event_mappings(business_id,event_key,provider_event_id) VALUES(?,?,?) ON DUPLICATE KEY UPDATE provider_event_id=VALUES(provider_event_id)',[req.b,v.eventKey,result.id])
   res.status(old?200:201).json({eventId:result.id,url:result.htmlLink,updated:Boolean(old)})
 })
@@ -168,7 +173,7 @@ router.post('/connect', providerLimit, async (req, res) => {
   await query('DELETE FROM google_oauth_states WHERE expires_at<UTC_TIMESTAMP()-INTERVAL 1 DAY')
   await query('INSERT INTO google_oauth_states(state_hash,user_id,business_id,scopes,expires_at) VALUES(?,?,?,?,DATE_ADD(UTC_TIMESTAMP(),INTERVAL 10 MINUTE))', [hash(state), req.session.user, req.b, scopes.join(' ')])
   const url = new URL('https://accounts.google.com/o/oauth2/v2/auth')
-  for (const [key,value] of Object.entries({ ...cfg, response_type:'code',scope:scopes.join(' '),state,access_type:'offline',include_granted_scopes:'true',prompt:'consent' })) url.searchParams.set(key,value)
+  url.search = new URLSearchParams({ client_id:cfg.client_id, redirect_uri:cfg.redirect_uri, response_type:'code',scope:scopes.join(' '),state,access_type:'offline',include_granted_scopes:'true',prompt:'consent' })
   res.json({ authorizationUrl: url.toString() })
 })
 router.get('/callback', providerLimit, async (req, res) => {
@@ -184,13 +189,13 @@ router.get('/callback', providerLimit, async (req, res) => {
     })
     const cfg = oauthConfig()
     const tokens = await fetchJson('https://oauth2.googleapis.com/token', { method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({...cfg,grant_type:'authorization_code',code:v.code}) })
-    const existing = await one('SELECT refresh_token_enc,scopes FROM google_workspace_connections WHERE business_id=? AND user_id=?', [row.business_id,row.user_id])
-    requireThat(tokens.access_token && (tokens.refresh_token || existing), 502, 'Google did not return the required offline authorization. Reconnect and approve access.')
+    requireThat(tokens.access_token, 502, 'Google did not return an access token. Reconnect and approve access.')
     const userInfo = await fetchJson('https://openidconnect.googleapis.com/v1/userinfo', { headers:{Authorization:'Bearer '+tokens.access_token} })
     requireThat(userInfo.email && userInfo.email_verified === true && userInfo.sub, 502, 'Google did not return a verified account identity.')
+    const existing = await one('SELECT refresh_token_enc FROM google_workspace_connections WHERE business_id=? AND user_id=? AND google_subject=?', [row.business_id,row.user_id,userInfo.sub])
+    requireThat(tokens.refresh_token || existing, 502, 'Google did not return the required offline authorization. Reconnect and approve access.')
     const granted = new Set(String(tokens.scope || '').split(/\s+/).filter(Boolean))
     requireThat(String(row.scopes).split(/\s+/).filter((scope)=>!['openid','email','profile'].includes(scope)).every((scope)=>granted.has(scope)),502,'Google did not grant the requested capability. Restart authorization and approve access.')
-    if(existing) for(const scope of String(existing.scopes).split(/\s+/)) if(scope) granted.add(scope)
     const encryptedRefresh = tokens.refresh_token ? encryptGoogleToken(tokens.refresh_token) : existing.refresh_token_enc
     await query(`INSERT INTO google_workspace_connections(business_id,user_id,google_subject,email,access_token_enc,refresh_token_enc,expires_at,scopes,status) VALUES(?,?,?,?,?,?,DATE_ADD(UTC_TIMESTAMP(),INTERVAL ? SECOND),?, 'connected') ON DUPLICATE KEY UPDATE google_subject=VALUES(google_subject),email=VALUES(email),access_token_enc=VALUES(access_token_enc),refresh_token_enc=VALUES(refresh_token_enc),expires_at=VALUES(expires_at),scopes=VALUES(scopes),status='connected'`, [row.business_id,row.user_id,userInfo.sub,userInfo.email,encryptGoogleToken(tokens.access_token),encryptedRefresh,Math.max(1,Number(tokens.expires_in)||3600),granted.size?Array.from(granted).join(' '):row.scopes])
     res.redirect(new URL('/app/settings/integrations?google=connected', env.FRONTEND_URL || env.PUBLIC_BASE_URL).toString())

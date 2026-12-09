@@ -22,14 +22,35 @@ async function waitForCount(locator, expected, description, timeoutMs = 5000) {
   }
   assert.equal(actual, expected, `Timed out waiting for ${description}; found ${actual}`)
 }
-function captureJsonResponse(responsePromise) {
-  return responsePromise.then(async (response) => {
-    try {
-      return { response, body: await response.json(), jsonError: null }
-    } catch (jsonError) {
-      return { response, body: null, jsonError }
-    }
-  })
+async function exitDemo(page, destination, scenario) {
+  // Buffer the real server response before giving it to the page. Chromium
+  // may discard its network body as soon as the page replaces the location.
+  const captured = Promise.withResolvers()
+  await page.route(
+    new URL('/api/demo/exit', destination).href,
+    async (route) => {
+      try {
+        const response = await route.fetch({ maxRedirects: 0, maxRetries: 0 })
+        assert.equal(route.request().method(), 'POST', scenario)
+        assert.equal(response.status(), 200, scenario)
+        const body = await response.json()
+        assert.equal(body.ok, true, scenario)
+        assert.equal(body.demoMode, false, scenario)
+        await route.fulfill({ response })
+        captured.resolve(response.status())
+      } catch (error) {
+        captured.reject(error)
+        await route.abort().catch(() => {})
+      }
+    },
+    { times: 1 },
+  )
+  const [status] = await Promise.all([
+    captured.promise,
+    page.waitForURL(destination, { waitUntil: 'domcontentloaded' }),
+    page.getByRole('status').getByRole('button', { name: 'Exit Demo', exact: true }).click(),
+  ])
+  return status
 }
 // Use a separate local HTTP server, real MySQL, and deterministic offline integration configuration.
 env.GEMINI_API_KEY = ''
@@ -208,28 +229,7 @@ try {
   assert.equal(demoAfterResetResponse.status(), 200)
   const demoAfterReset = await demoAfterResetResponse.json()
   assert.notEqual(demoBeforeReset, demoAfterReset.user.business_id)
-  const [{ response: exit, body: exitBody, jsonError: exitJsonError }] = await Promise.all([
-    captureJsonResponse(
-      demoPage.waitForResponse(
-        (response) =>
-          response.url().endsWith('/api/demo/exit') && response.request().method() === 'POST',
-      ),
-    ),
-    demoPage.waitForURL(origin + '/', { waitUntil: 'domcontentloaded' }),
-    demoPage.getByRole('status').getByRole('button', { name: 'Exit Demo' }).click(),
-  ])
-  assert.equal(
-    exit.status(),
-    200,
-    `Demo exit failed: HTTP ${exit.status()} ${String(exitBody?.error || exitJsonError?.message || '').slice(0, 180)} URL=${demoPage.url()}`,
-  )
-  assert.equal(
-    exitJsonError,
-    null,
-    `Demo exit returned invalid JSON: ${exitJsonError?.message || ''}`,
-  )
-  assert.equal(exitBody.ok, true, `Demo exit returned no success confirmation at ${demoPage.url()}`)
-  assert.equal(exitBody.demoMode, false, 'Anonymous demo exit confirms demo mode is disabled')
+  const demoExitStatus = await exitDemo(demoPage, origin + '/', 'Anonymous demo exit')
   await demoPage.waitForLoadState('domcontentloaded')
   const authAfterExitResponse = await demoPage.request.get(origin + '/api/auth/me')
   assert.equal(authAfterExitResponse.status(), 200)
@@ -249,7 +249,7 @@ try {
   } catch (error) {
     const visible = await demoPage.locator('[role="alert"], .notice.bad').allTextContents()
     throw new Error(
-      `Demo exit navigation failed: HTTP ${exit.status()} URL=${demoPage.url()} visible=${visible.join(' | ').slice(0, 300)}; ${error.message}`,
+      `Demo exit navigation failed: HTTP ${demoExitStatus} URL=${demoPage.url()} visible=${visible.join(' | ').slice(0, 300)}; ${error.message}`,
       { cause: error },
     )
   }
@@ -262,25 +262,7 @@ try {
   assert.equal(peerAfterExit.status(), 200)
   assert.equal((await peerAfterExit.json()).user?.demo, true)
   assert.equal((await demoPeerPage.request.get(origin + '/api/invoices')).status(), 200)
-  const [{ response: peerExit, body: peerExitBody, jsonError: peerExitJsonError }] =
-    await Promise.all([
-      captureJsonResponse(
-        demoPeerPage.waitForResponse(
-          (response) =>
-            response.url().endsWith('/api/demo/exit') && response.request().method() === 'POST',
-        ),
-      ),
-      demoPeerPage.waitForURL(origin + '/', { waitUntil: 'domcontentloaded' }),
-      demoPeerPage.getByRole('status').getByRole('button', { name: 'Exit Demo' }).click(),
-    ])
-  assert.equal(peerExit.status(), 200)
-  assert.equal(
-    peerExitJsonError,
-    null,
-    `Peer demo exit returned invalid JSON: ${peerExitJsonError?.message || ''}`,
-  )
-  assert.equal(peerExitBody.ok, true)
-  assert.equal(peerExitBody.demoMode, false)
+  await exitDemo(demoPeerPage, origin + '/', 'Peer demo exit')
   await demoPeerPage.waitForLoadState('domcontentloaded')
   await demoPeerPage.getByRole('heading', { name: /Less chasing/ }).waitFor()
   await demoPeerContext.close()
@@ -321,25 +303,7 @@ try {
   ])
   assert.equal(ownerDemoEntry.status(), 200)
   await page.getByRole('heading', { name: /Welcome, Demo/ }).waitFor()
-  const [{ response: ownerExit, body: ownerExitBody, jsonError: ownerExitJsonError }] =
-    await Promise.all([
-      captureJsonResponse(
-        page.waitForResponse(
-          (response) =>
-            response.url().endsWith('/api/demo/exit') && response.request().method() === 'POST',
-        ),
-      ),
-      page.waitForURL(origin + '/app/overview', { waitUntil: 'domcontentloaded' }),
-      page.getByRole('status').getByRole('button', { name: 'Exit Demo' }).click(),
-    ])
-  assert.equal(ownerExit.status(), 200)
-  assert.equal(
-    ownerExitJsonError,
-    null,
-    `Owner demo exit returned invalid JSON: ${ownerExitJsonError?.message || ''}`,
-  )
-  assert.equal(ownerExitBody.ok, true)
-  assert.equal(ownerExitBody.demoMode, false)
+  await exitDemo(page, origin + '/app/overview', 'Owner demo exit')
   await page.waitForLoadState('domcontentloaded')
   const ownerAfterExitResponse = await page.request.get(origin + '/api/auth/me')
   assert.equal(ownerAfterExitResponse.status(), 200)
