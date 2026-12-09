@@ -11,6 +11,17 @@ import { samplePDF, sampleRow } from './fixtures.js'
 import { auditPage, observeRequests } from './accessibility.js'
 if (!/_(qa|test)$/.test(process.env.DB_NAME || ''))
   throw Error('Set DB_NAME to a dedicated schema ending in _qa or _test before running this suite.')
+
+async function waitForCount(locator, expected, description, timeoutMs = 5000) {
+  const deadline = Date.now() + timeoutMs
+  let actual = 0
+  while (Date.now() < deadline) {
+    actual = await locator.count()
+    if (actual === expected) return
+    await new Promise((resolve) => setTimeout(resolve, 25))
+  }
+  assert.equal(actual, expected, `Timed out waiting for ${description}; found ${actual}`)
+}
 // Use a separate local HTTP server, real MySQL, and deterministic offline integration configuration.
 env.GEMINI_API_KEY = ''
 env.LIVE_EMAIL_ENABLED = 'false'
@@ -55,7 +66,7 @@ try {
   })
   await demoPage.goto(origin)
   const entryResponse = demoPage.waitForResponse((response) => response.url().endsWith('/api/demo/enter') && response.request().method() === 'POST')
-  await demoPage.getByRole('button', { name: 'Explore Demo' }).first().click()
+  await demoPage.getByRole('main').getByRole('button', { name: /Explore Demo/ }).click()
   const entry = await entryResponse
   const entryBody = await entry.json().catch(() => ({}))
   assert.equal(entry.status(), 200, `Demo entry failed: HTTP ${entry.status()} ${String(entryBody.error || '').slice(0, 180)} URL=${demoPage.url()}`)
@@ -83,7 +94,7 @@ try {
   const demoPeerPage = await demoPeerContext.newPage()
   await demoPeerPage.goto(origin)
   const peerEntryResponse = demoPeerPage.waitForResponse((response) => response.url().endsWith('/api/demo/enter') && response.request().method() === 'POST')
-  await demoPeerPage.getByRole('button', { name: 'Explore Demo' }).first().click()
+  await demoPeerPage.getByRole('main').getByRole('button', { name: /Explore Demo/ }).click()
   assert.equal((await peerEntryResponse).status(), 200)
   await demoPeerPage.getByRole('heading', { name: /Welcome, Demo/ }).waitFor()
   const [demoIdentityResponse, peerIdentityResponse] = await Promise.all([
@@ -110,7 +121,11 @@ try {
   await workflowRow.getByText('₹2,950').waitFor()
   await demoPage.getByRole('link', { name: 'AI Copilot', exact: true }).click()
   await demoPage.getByRole('button', { name: 'Show pending invoices', exact: true }).click()
-  await demoPage.getByText(/pending invoices/i).first().waitFor()
+  await demoPage
+    .getByRole('log')
+    .locator('.dp-answer')
+    .filter({ hasText: /pending invoices/i })
+    .waitFor()
   await demoPage.getByRole('link', { name: 'Business Insights', exact: true }).click()
   await demoPage.locator('.dp-tabs').getByRole('link', { name: 'Reports', exact: true }).click()
   await demoPage.getByRole('heading', { name: 'Daily Business Report', exact: true }).waitFor()
@@ -163,7 +178,7 @@ try {
   await demoContext.close()
   demoContext = null
 
-  await page.getByRole('link', { name: 'Create Workspace', exact: true }).first().click()
+  await page.getByRole('main').getByRole('link', { name: 'Create Workspace', exact: true }).click()
   signupEmail = randomUUID() + '@example.invalid'
   await page.getByLabel('Full name').fill('Browser Owner')
   await page.getByLabel('Business name').fill('Browser Business')
@@ -182,7 +197,7 @@ try {
   // An owner entering Demo Mode keeps the normal session underneath it; exit must restore it.
   await page.goto(origin)
   const ownerDemoEntryResponse = page.waitForResponse((response) => response.url().endsWith('/api/demo/enter') && response.request().method() === 'POST')
-  await page.getByRole('button', { name: 'Explore Demo' }).first().click()
+  await page.getByRole('main').getByRole('button', { name: /Explore Demo/ }).click()
   const ownerDemoEntry = await ownerDemoEntryResponse
   assert.equal(ownerDemoEntry.status(), 200)
   await page.getByRole('heading', { name: /Welcome, Demo/ }).waitFor()
@@ -205,26 +220,28 @@ try {
 
   await page.getByRole('link', { name: 'Workforce', exact: true }).click()
   await page.getByRole('button', { name: 'Import Excel' }).click()
-  const workerBook=XLSX.utils.book_new()
-  XLSX.utils.book_append_sheet(workerBook,XLSX.utils.aoa_to_sheet([
-    ['Full name','Monthly salary','Mobile number','Notification consent'],
-    ...Array.from({length:6},(_,i)=>['Browser worker '+i,'123.45','+1202555010'+i,'Yes'])
-  ]),'Workers')
-  await page.locator('input[type=file]').setInputFiles({name:'workers.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:XLSX.write(workerBook,{type:'buffer',bookType:'xlsx'})})
-  await page.getByLabel('Full name row 1',{exact:true}).fill('Edited preview worker')
-  await page.getByRole('button',{name:'Import all 6'}).click()
-  await page.getByRole('row').filter({hasText:'Edited preview worker'}).waitFor()
-  assert.equal(await page.getByRole('button',{name:'Deactivate',exact:true}).count(),6)
-  await page.getByRole('button',{name:'Add worker',exact:true}).click()
-  await page.getByLabel('Full name',{exact:true}).fill('Manual browser worker')
-  await page.getByRole('button',{name:'Save worker'}).click()
-  const manualRow=page.getByRole('row').filter({hasText:'Manual browser worker'})
-  await manualRow.getByRole('button',{name:'Edit',exact:true}).click()
-  await page.getByLabel('Department',{exact:true}).fill('Operations')
-  await page.getByRole('button',{name:'Save worker'}).click()
+  const workerBook = XLSX.utils.book_new()
+  XLSX.utils.book_append_sheet(workerBook, XLSX.utils.aoa_to_sheet([
+    ['Full name', 'Monthly salary', 'Mobile number', 'Notification consent'],
+    ...Array.from({ length: 6 }, (_, i) => ['Browser worker ' + i, '123.45', '+1202555010' + i, 'Yes'])
+  ]), 'Workers')
+  const workerFile = page.getByLabel('Drop an Excel or CSV file here, or choose a file', { exact: true })
+  await waitForCount(workerFile, 1, 'the worker spreadsheet picker')
+  await workerFile.setInputFiles({ name: 'workers.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: XLSX.write(workerBook, { type: 'buffer', bookType: 'xlsx' }) })
+  await page.getByLabel('Full name row 1', { exact: true }).fill('Edited preview worker')
+  await page.getByRole('button', { name: 'Import all 6' }).click()
+  await page.getByRole('row').filter({ hasText: 'Edited preview worker' }).waitFor()
+  assert.equal(await page.getByRole('button', { name: 'Deactivate', exact: true }).count(), 6)
+  await page.getByRole('button', { name: 'Add worker', exact: true }).click()
+  await page.getByLabel('Full name', { exact: true }).fill('Manual browser worker')
+  await page.getByRole('button', { name: 'Save worker' }).click()
+  const manualRow = page.getByRole('row').filter({ hasText: 'Manual browser worker' })
+  await manualRow.getByRole('button', { name: 'Edit', exact: true }).click()
+  await page.getByLabel('Department', { exact: true }).fill('Operations')
+  await page.getByRole('button', { name: 'Save worker' }).click()
   await manualRow.getByText('Operations').waitFor()
-  await manualRow.getByRole('button',{name:'Deactivate'}).click()
-  await manualRow.getByRole('button',{name:'Reactivate'}).waitFor()
+  await manualRow.getByRole('button', { name: 'Deactivate' }).click()
+  await manualRow.getByRole('button', { name: 'Reactivate' }).waitFor()
   await auditPage(page, 'populated workers', errors)
   await page.getByRole('navigation', { name: 'Workforce sections' }).getByRole('link', { name: 'Tasks' }).click()
   const assign = page.getByRole('button', { name: 'Assign task' })
@@ -241,7 +258,7 @@ try {
   await page.locator('summary').filter({ hasText: 'Reconcile synthetic fixtures' }).waitFor()
   await page.getByRole('link', { name: 'Notifications', exact: true }).click()
   assert.equal(await page.getByRole('heading', { name: 'Connect WhatsApp' }).count(), 0)
-  await page.getByText(/Shared WhatsApp Connection/).first().waitFor()
+  await page.getByText(/Shared WhatsApp Connection/).waitFor()
   await page.getByRole('link', { name: /WhatsApp Connection/i }).waitFor()
   await page.getByRole('button', { name: 'Send Notification', exact: true }).click()
   await page.getByLabel('Attachment').waitFor()
@@ -252,9 +269,9 @@ try {
   await page.setViewportSize({ width: 1440, height: 1000 })
   await page.getByRole('link', { name: 'Payroll', exact: true }).click()
   await page.getByRole('button', { name: 'Generate this month' }).click()
-  await page.getByRole('button', { name: 'Record payment' }).first().waitFor()
-  assert.equal(await page.getByRole('button', { name: 'Record payment' }).count(), 6)
-  const visit=async name=>page.getByRole('link',{name,exact:true}).click()
+  const recordPaymentButtons = page.getByRole('button', { name: 'Record payment', exact: true })
+  await waitForCount(recordPaymentButtons, 6, 'the six generated payroll payment actions')
+  const visit = async name => page.getByRole('link', { name, exact: true }).click()
   await visit('AI Copilot')
   await page.getByRole('button', { name: 'Show pending salaries', exact: true }).click()
   await page.getByText(/Pending salaries this month: INR 740.70/).waitFor()
@@ -262,13 +279,15 @@ try {
   await page.getByLabel('Message AI Copilot').fill("Show this month's pending salaries")
   await page.getByRole('button', { name: 'Send instruction', exact: true }).click()
   await page.getByText(/Pending salaries this month: INR 740.70/).waitFor()
-  for(const [parent,tab,title] of [['Receivables','Recovery','Recovery'],['Workforce','Tasks','Tasks'],['Workforce','Attendance','Attendance'],['Business Insights','Cash Flow','Cash Flow'],['Business Insights','Reports','Reports'],['Business Insights','Impact','Impact'],['Business Insights','Activity','Activity']]) {
+  for (const [parent, tab, title] of [['Receivables', 'Recovery', 'Recovery'], ['Workforce', 'Tasks', 'Tasks'], ['Workforce', 'Attendance', 'Attendance'], ['Business Insights', 'Cash Flow', 'Cash Flow'], ['Business Insights', 'Reports', 'Reports'], ['Business Insights', 'Impact', 'Impact'], ['Business Insights', 'Activity', 'Activity']]) {
     await visit(parent)
-    await page.locator('.dp-tabs').getByRole('link',{name:tab,exact:true}).click()
-    await page.getByRole('heading',{name:title,exact:true}).first().waitFor()
+    await page.locator('.dp-tabs').getByRole('link', { name: tab, exact: true }).click()
+    const routeHeading = page.getByRole('main').getByRole('heading', { name: title, exact: true })
+    await waitForCount(routeHeading, 1, `the ${title} page heading`)
+    await routeHeading.waitFor()
   }
   await visit('Overview')
-  for(const label of ['Outstanding payments','Pending payroll','Active workers','Open tasks'])await page.locator('.dp-kpis').getByText(label).waitFor()
+  for (const label of ['Outstanding payments', 'Pending payroll', 'Active workers', 'Open tasks']) await page.locator('.dp-kpis').getByText(label).waitFor()
   await visit('Receivables')
   await page.getByRole('button', { name: 'Add Invoice', exact: true }).click()
   await page.getByRole('heading', { name: 'Upload invoices' }).waitFor()
@@ -306,17 +325,17 @@ try {
   await page.getByRole('group', { name: 'Filter inbox channel' }).getByRole('button', { name: 'WhatsApp', exact: true }).waitFor()
   assert.equal(await page.getByRole('group', { name: 'Filter by channel' }).count(), 0)
   await page.getByRole('navigation', { name: 'Workspace navigation' }).getByRole('link', { name: 'Settings', exact: true }).click()
-  await page.getByRole('heading',{name:'General settings'}).waitFor()
-  for(const [category,heading] of [['Integrations','WhatsApp'],['Automation',/Workforce automation/i],['Attendance',/Mobile Attendance/i],['Owner Access',/Owner WhatsApp commands/i],['Reports',/Daily business reports/i]]){
-    await page.locator('.dp-tabs').getByRole('link',{name:category,exact:true}).click()
-    await page.getByRole('heading',{name:heading}).waitFor()
+  await page.getByRole('heading', { name: 'General settings' }).waitFor()
+  for (const [category, heading] of [['Integrations', 'WhatsApp'], ['Automation', /Workforce automation/i], ['Attendance', /Mobile Attendance/i], ['Owner Access', /Owner WhatsApp commands/i], ['Reports', /Daily business reports/i]]) {
+    await page.locator('.dp-tabs').getByRole('link', { name: category, exact: true }).click()
+    await page.getByRole('heading', { name: heading }).waitFor()
   }
-  await page.locator('.dp-tabs').getByRole('link',{name:'Attendance',exact:true}).click()
-  await page.getByRole('button',{name:'Sync Attendance'}).click()
-  await page.getByText(/Mobile attendance/i).first().waitFor()
+  await page.locator('.dp-tabs').getByRole('link', { name: 'Attendance', exact: true }).click()
+  await page.getByRole('button', { name: 'Sync Attendance' }).click()
+  await page.locator('#attendance').getByText(/^(Workers can check in and check out via WhatsApp location links|Mobile attendance links are currently unavailable)\.$/).waitFor()
   if (capture) await page.screenshot({ path: 'test-results/settings.png' })
   await page.goto(origin + '/app/reports')
-  await page.getByRole('heading',{name:'Daily Business Report',exact:true}).waitFor()
+  await page.getByRole('heading', { name: 'Daily Business Report', exact: true }).waitFor()
   await page.reload()
   await page.getByRole('heading', { name: /Daily Business Report/i }).waitFor()
   await page.goBack()
@@ -366,10 +385,17 @@ try {
   const pdfBuffer = await samplePDF({ ...sampleRow(0), number: 'E2E-PDF-1', total: '4000' })
   const csvBuffer = Buffer.from(
     'invoice_number,buyer_name,buyer_email,invoice_date,due_date,total_amount,paid_amount\n' +
-      'E2E-CSV-1,Fixed Buyer,,2026-01-04,2026-01-18,3000,0\n' +
-      ',Missing Number Co,miss@example.invalid,2026-01-04,2026-01-18,1200,0\n',
+    'E2E-CSV-1,Fixed Buyer,,2026-01-04,2026-01-18,3000,0\n' +
+    ',Missing Number Co,miss@example.invalid,2026-01-04,2026-01-18,1200,0\n',
   )
-  await page.locator('input[type="file"]').setInputFiles([
+  const invoiceUpload = page.getByRole('dialog', {
+    name: 'Upload invoices',
+  })
+  const invoiceFiles = invoiceUpload.getByLabel('Choose invoice files', {
+    exact: true,
+  })
+  assert.equal(await invoiceFiles.count(), 1)
+  await invoiceFiles.setInputFiles([
     { name: 'batch.csv', mimeType: 'text/csv', buffer: csvBuffer },
     {
       name: 'work.xlsx',
@@ -395,7 +421,7 @@ try {
   await page.getByText('E2E-CSV-1').waitFor()
   await page.getByText('E2E-PDF-1').waitFor()
   await page.getByRole('link', { name: 'Overview', exact: true }).click()
-  await page.getByText('₹13,000').first().waitFor()
+  await page.locator('.dp-kpis').getByText('₹13,000', { exact: true }).waitFor()
   await page.setViewportSize({ width: 390, height: 844 })
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
 
@@ -405,7 +431,7 @@ try {
   await page.getByRole('link', { name: 'E2E-PDF-1', exact: true }).click()
   await page.getByRole('tab', { name: /Payments/ }).click()
   await page.getByText('Online payment collection').waitFor()
-  await page.getByText('Payment gateway not connected for this workspace.').first().waitFor()
+  await page.getByRole('main').getByText('Payment gateway not connected for this workspace.', { exact: true }).waitFor()
   await page.getByRole('tab', { name: /Recovery/ }).click()
   await page.getByText('Recovery audit & AI activity').waitFor()
   await page.getByRole('tab', { name: /Documents/ }).click()
@@ -441,7 +467,7 @@ try {
   await page.getByRole('dialog').getByRole('button', { name: 'Delete all' }).click()
   await page.getByText('Your workspace is empty. Add your first invoice to get started.').waitFor()
   await page.getByRole('link', { name: 'Overview', exact: true }).click()
-  await page.getByText('₹0').first().waitFor()
+  await page.locator('.dp-kpis').getByText('₹0', { exact: true }).waitFor()
   await page.getByText(/Verified live collections/).waitFor()
   await visit('Settings')
   await visit('Automation')
@@ -449,11 +475,11 @@ try {
   await visit('Integrations')
   await page.getByRole('heading', { name: 'Gemini AI', exact: true }).waitFor()
   await page.getByRole('heading', { name: 'Razorpay Payments', exact: true }).waitFor()
-  await page.getByText('Payment gateway not connected', { exact: true }).first().waitFor()
+  await page.getByRole('main').getByText('Payment gateway not connected', { exact: true }).waitFor()
   if (capture) await page.screenshot({ path: 'test-results/settings-ai-autopilot.png' })
   await page.goto(
     origin +
-      '/payment/status?razorpay_payment_id=pay_invalid&razorpay_payment_link_id=plink_invalid&razorpay_payment_link_status=paid&razorpay_signature=bad',
+    '/payment/status?razorpay_payment_id=pay_invalid&razorpay_payment_link_id=plink_invalid&razorpay_payment_link_status=paid&razorpay_signature=bad',
   )
   await page.getByRole('heading', { name: 'Payment verification incomplete' }).waitFor()
   await page.getByText(/Automatic Razorpay API verification is active/).waitFor()
@@ -567,7 +593,7 @@ try {
   } finally {
     setRazorpayClientFactory(null)
     Object.assign(env, prevRzpEnv)
-    await query('DELETE FROM users WHERE email=?', [publicUserEmail]).catch(() => {})
+    await query('DELETE FROM users WHERE email=?', [publicUserEmail]).catch(() => { })
   }
 
   assert.deepEqual(errors, [])
@@ -575,8 +601,8 @@ try {
     'Browser PASS: six-worker Excel import, editing, manual worker, campaign, payroll, assistant, mobile Workforce, landing, signup, manual invoice, partial payment, evidence download, settings, mobile layout, Razorpay gateway UI, and universal multi-file upload.',
   )
 } finally {
-  await demoPeerContext?.close().catch(() => {})
-  await demoContext?.close().catch(() => {})
+  await demoPeerContext?.close().catch(() => { })
+  await demoContext?.close().catch(() => { })
   await browser?.close()
   await new Promise((ok) => server.close(ok))
   if (signupEmail) await query('DELETE FROM users WHERE email=?', [signupEmail])
