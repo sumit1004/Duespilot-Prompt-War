@@ -289,6 +289,25 @@ test('MySQL-backed workspace lifecycle', async (t) => {
       assert.equal(demoInvoices.status, 200)
       assert.equal(demoInvoices.body.length, 9)
       assert.notEqual(demoInvoices.body.some((row) => row.id === id), true)
+
+      const copilotExamples = [
+        ['Aaj business ka status batao', /Business report/],
+        ['Show pending invoices', /HD-INV-003.*INR 3200\.00/],
+        ["Show today's attendance", /Attendance .*check-in/],
+        ['Show pending salaries', /Generated pending payroll/],
+        ['Show open tasks', /TASK-\d+ Arjun Rao.*Prepare release notes.*Submitted/],
+        ['Generate daily business report', /Business report/],
+      ]
+      for (const [instruction, expectedSummary] of copilotExamples) {
+        const copilot = await call(demo, 'post', '/operations/copilot', {
+          instruction,
+          key: randomUUID(),
+        })
+        assert.equal(copilot.status, 200, `${instruction}: ${copilot.text}`)
+        assert.equal(copilot.body.status, 'Completed', instruction)
+        assert.match(copilot.body.summary, expectedSummary, instruction)
+      }
+
       const seededIdentity = await one(
         'SELECT provider_account_id,provider_payment_id FROM payments WHERE business_id=? ORDER BY id LIMIT 1',
         [entered.body.user.business_id],

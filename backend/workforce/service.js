@@ -36,9 +36,15 @@ export async function settings(b, db, lock = false) {
     [b, env.APP_TIMEZONE || 'Asia/Kolkata'],
     db,
   )
+  if (lock) {
+    // A locking read on the settings table works on MySQL and MariaDB and
+    // keeps the joined business profile outside the explicit row lock.
+    const row = await one('SELECT * FROM workforce_settings WHERE business_id=? FOR UPDATE', [b], db)
+    const company = await one('SELECT name company,mailbox,demo FROM businesses WHERE id=?', [b], db)
+    return row && company ? { ...row, ...company } : undefined
+  }
   return one(
-    'SELECT s.*,b.name company,b.mailbox,b.demo FROM workforce_settings s JOIN businesses b ON b.id=s.business_id WHERE s.business_id=?' +
-      (lock ? ' FOR UPDATE OF s' : ''),
+    'SELECT s.*,b.name company,b.mailbox,b.demo FROM workforce_settings s JOIN businesses b ON b.id=s.business_id WHERE s.business_id=?',
     [b],
     db,
   )
@@ -340,7 +346,7 @@ export async function tickRules(b) {
       }
     }
     const due = await query(
-      "SELECT * FROM workforce_reminders WHERE business_id=? AND active=1 AND next_local<=? AND (spec->>'$.template'<>'meeting' OR ?=1) AND (spec->>'$.template'<>'deadline' OR ?=1) ORDER BY next_local LIMIT 30 FOR UPDATE",
+      "SELECT * FROM workforce_reminders WHERE business_id=? AND active=1 AND next_local<=? AND (JSON_UNQUOTE(JSON_EXTRACT(spec,'$.template'))<>'meeting' OR ?=1) AND (JSON_UNQUOTE(JSON_EXTRACT(spec,'$.template'))<>'deadline' OR ?=1) ORDER BY next_local LIMIT 30 FOR UPDATE",
       [b, now, s.meeting, s.deadline],
       db,
     )

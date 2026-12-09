@@ -5,6 +5,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { isIP } from 'node:net'
 import { ZodError } from 'zod'
 import { existsSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
 import { env, query, pool, describeDatabaseError } from './db.js'
 import { auth } from './auth.js'
 import routes from './routes.js'
@@ -17,6 +18,24 @@ import { restoreWorkforceWhatsAppSessions, shutdownWhatsAppSessions, getSessionS
 import { registerWhatsAppBuyerListeners } from './whatsappRecovery.js'
 import { startJobs } from './jobs.js'
 import { ingestWebhookEvent, verifyAndRecordCallback, getReceiptStatusByToken } from './razorpay.js'
+
+export function classifyServerFailure(error) {
+  switch (error.code) {
+    case 'ECONNREFUSED':
+    case 'ECONNRESET':
+    case 'ETIMEDOUT':
+    case 'PROTOCOL_CONNECTION_LOST':
+    case 'ER_CON_COUNT_ERROR':
+      return ['DATABASE_UNAVAILABLE', 'Request failed. Check the database connection.']
+    case 'ER_PARSE_ERROR':
+    case 'ER_NOT_SUPPORTED_YET':
+    case 'ER_BAD_FIELD_ERROR':
+    case 'ER_NO_SUCH_TABLE':
+      return ['DATABASE_QUERY_ERROR', 'A database query could not be completed. Contact support with the reference.']
+    default:
+      return ['INTERNAL_ERROR', 'The request could not be completed. Try again or contact support with the reference.']
+  }
+}
 export function getTrustedProxyConfig(value = env.TRUST_PROXY) {
   const entries = String(value || 'loopback').split(',').map((part) => part.trim()).filter(Boolean)
   if (!entries.length) throw new Error('TRUST_PROXY must contain loopback or explicit proxy IP/CIDR entries.')
@@ -152,10 +171,16 @@ export function createApp() {
       return res.status(413).json({ error: 'Select at most 10 files per upload batch.' })
     if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'Invalid JSON.' })
     const status = err.status >= 400 && err.status <= 599 ? err.status : 500
-    if (status === 500) console.error('Request failed', req.method, req.path, err.code || err.name)
-    res.status(status).json({
-      error: status === 500 ? 'Request failed. Check the database connection.' : err.message,
-    })
+    if (status === 500) {
+      const [code, error] = classifyServerFailure(err)
+      const requestId = randomUUID()
+      const driverCode = typeof err.code === 'string' && /^(?:ER_|E[A-Z]|PROTOCOL_)[A-Z0-9_]{1,63}$/.test(err.code)
+        ? err.code
+        : undefined
+      console.error('Request failed', { requestId, method: req.method, route: req.route?.path, code, driverCode })
+      return res.status(status).json({ error, code, requestId })
+    }
+    res.status(status).json({ error: err.message })
   })
   return app
 }

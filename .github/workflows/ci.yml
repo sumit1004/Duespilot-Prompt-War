@@ -90,6 +90,9 @@ jobs:
       - name: Run application-wide lint
         run: npm run lint:all
 
+      - name: Check documentation integrity
+        run: npm run check:docs
+
       - name: Check formatting
         run: npm run format:check
 
@@ -146,5 +149,82 @@ jobs:
         with:
           name: quality-reports-${{ github.run_id }}
           path: artifacts/
+          if-no-files-found: warn
+          retention-days: 7
+
+  mariadb-compatibility:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      mariadb:
+        image: mariadb:11.4.9
+        env:
+          MARIADB_ROOT_PASSWORD: ci-mariadb-root-password
+          MARIADB_DATABASE: duespilot_mariadb_qa
+          MARIADB_USER: duespilot_ci
+          MARIADB_PASSWORD: ci-mariadb-test-password
+        ports:
+          - 3307:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    env:
+      NODE_ENV: test
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3307
+      DB_NAME: duespilot_mariadb_qa
+      DB_USER: duespilot_ci
+      DB_PASSWORD: ci-mariadb-test-password
+      DB_SOCKET_PATH: ''
+      DB_SERVER_PUBLIC_KEY_FILE: ''
+      DB_SSL: 'false'
+      DB_ALLOW_PUBLIC_KEY_RETRIEVAL: 'false'
+      SESSION_SECRET: ci-only-mariadb-session-secret
+      COOKIE_SECURE: 'false'
+      LIVE_EMAIL_ENABLED: 'false'
+      GEMINI_API_KEY: ''
+      RAZORPAY_ENABLED: 'false'
+      WORKFORCE_WA_TOKEN: ''
+      WORKFORCE_WA_APP_SECRET: ''
+      WORKFORCE_WA_VERIFY_TOKEN: ''
+      GOOGLE_OAUTH_CLIENT_ID: ''
+      GOOGLE_OAUTH_CLIENT_SECRET: ''
+      GOOGLE_OAUTH_REDIRECT_URI: ''
+      GOOGLE_TOKEN_ENCRYPTION_KEY: ''
+      GOOGLE_MAPS_API_KEY: ''
+      FIREBASE_WEB_API_KEY: ''
+      FIREBASE_PROJECT_ID: ''
+      FIREBASE_CLIENT_EMAIL: ''
+      FIREBASE_PRIVATE_KEY: ''
+      FIREBASE_MESSAGING_PROJECT_ID: ''
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.15.0
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Initialize isolated MariaDB QA schema
+        id: qa_database
+        run: npm run db:qa
+
+      - name: Run serial integration tests against MariaDB
+        run: |
+          set -o pipefail
+          mkdir -p artifacts
+          npm run test:integration 2>&1 | tee artifacts/mariadb-integration-tests.txt
+
+      - name: Upload MariaDB integration results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mariadb-compatibility-${{ github.run_id }}
+          path: artifacts/mariadb-integration-tests.txt
           if-no-files-found: warn
           retention-days: 7

@@ -3,6 +3,11 @@ import { rateLimit } from 'express-rate-limit'
 import multer from 'multer'
 import { randomBytes, randomUUID, createHash } from 'node:crypto'
 import { z } from 'zod'
+import {
+  isAttendanceInstruction,
+  isDemoCopilotInstruction,
+  matchDeterministicCopilotInstruction,
+} from '../shared/copilot-instructions.js'
 import { tx, query, one, requireThat, exclusive, getWhatsAppLockName } from './db.js'
 import { settings, campaign } from './workforce/service.js'
 import {
@@ -32,8 +37,6 @@ const copilotRateLimit = rateLimit({
   message: { error: 'Too many Copilot requests. Please wait before trying again.' },
 })
 const copilotAudio = multer({storage:multer.memoryStorage(),limits:{fileSize:8*1024*1024,files:1,fields:1,parts:2}}).single('audio')
-const invoiceInstruction = /^(?:(?:(?:show|list)\s+)?(?:(?:open|pending|overdue|outstanding)\s+)?invoices|pending invoices dikhao)$/i
-const reportInstruction = /^(?:(?:(?:show|generate)\s+)?(?:(?:business|daily)\s+)?(?:report|summary|cash flow|payroll)|daily report generate karo|aaj business ka status batao|aaj ki business report generate karo)$/i
 const sumMoney = (...values) => decimal(values.reduce((sum, value) => sum + cents(value ?? 0), 0n))
 api.post('/copilot/transcribe',copilotRateLimit,copilotAudio,async(req,res)=>{
   requireThat(!req.demo,403,'Voice transcription is disabled in Demo Mode.')
@@ -47,10 +50,7 @@ api.post('/copilot/transcribe',copilotRateLimit,copilotAudio,async(req,res)=>{
   requireThat(transcript,422,'Gemini did not return a transcript. Try a clearer recording.')
   res.json({transcript})
 })
-export function matchDeterministicCopilotInstruction(raw) {
-  const text = String(raw || '').trim()
-  return { invoice: invoiceInstruction.test(text), report: reportInstruction.test(text) }
-}
+export { matchDeterministicCopilotInstruction }
 export default api
 async function config(b, db) {
   await query(
@@ -743,10 +743,18 @@ api.post('/report', async (req, res) => {
   })
   res.json({ summary: 'Report queued for delivery.' })
 })
-const DEMO_COPILOT_RE = /^(?:show pending invoices|pending invoices dikhao|show today's attendance|show attendance|aaj ki attendance batao|show pending salaries|pending salary|show open tasks|show business summary|generate business report)$/i
+function outstandingInvoices(b, db) {
+  return query(
+    'SELECT number,buyer,outstanding,due FROM live_invoice_balances WHERE business_id=? AND is_test=0 AND archived=0 AND outstanding>0 ORDER BY due,outstanding DESC LIMIT 20',
+    [b],
+    db,
+  )
+}
+
 async function copilot(db, s, raw, k, demo = false) {
   const b = s.business_id,
     text = z.string().trim().min(2).max(600).parse(raw)
+  const deterministic = matchDeterministicCopilotInstruction(text)
   const assignment = /^assign (.+?) to (.+?) by (\d{4}-\d\d-\d\dT\d\d:\d\d)$/i.exec(text)
   if (assignment) {
     const ws = await query(
@@ -773,9 +781,9 @@ async function copilot(db, s, raw, k, demo = false) {
         .map((t) => 'TASK-' + t.id + ' ' + t.name + ' · ' + t.title + ' · ' + t.state)
         .join('\n') || 'No open tasks.'
     )
-  if (invoiceInstruction.test(text))
+  if (deterministic.invoice)
     return (
-      (await financial(b, db)).priorities
+      (await outstandingInvoices(b, db))
         .filter(
           (i) =>
             !text.toLowerCase().includes('overdue') || i.due < localMinute(s.timezone).slice(0, 10),
@@ -783,7 +791,7 @@ async function copilot(db, s, raw, k, demo = false) {
         .map((i) => i.number + ' · ' + i.buyer + ' · INR ' + i.outstanding + ' due ' + i.due)
         .join('\n') || 'No outstanding live invoices.'
     )
-  if (/^(aaj ki attendance batao|show attendance|today'?s attendance|attendance status)$/i.test(text)) {
+  if (isAttendanceInstruction(text)) {
     const todayLocal = localMinute(s.timezone).slice(0, 10)
     const ws = await query('SELECT id,name FROM workforce_workers WHERE business_id=? AND active=1 ORDER BY name', [b], db)
     const att = await query(
@@ -838,12 +846,12 @@ async function copilot(db, s, raw, k, demo = false) {
         .map((w) => w.name + ' · ' + w.department)
         .join('\n') || 'No active workers.'
     )
-  if (reportInstruction.test(text))
-    return demo ? 'Synthetic business report prepared from Demo Mode records. No provider delivery was queued.' : report(b, db)
+  if (deterministic.report) return report(b, db)
+  requireThat(!demo, 403, 'Demo Copilot supports the listed read-only sample instructions.')
   return interpret(db, s, text, k)
 }
 api.post('/copilot', copilotRateLimit, async (req, res) => {
-  if (req.demo && !DEMO_COPILOT_RE.test(String(req.body.instruction || '').trim()))
+  if (req.demo && !isDemoCopilotInstruction(req.body.instruction))
     return res.status(403).json({ error: 'Demo Copilot supports the listed read-only sample instructions.' })
   const k = z.uuid().parse(req.body.key)
   const summary = await tx(async (db) => {

@@ -28,6 +28,7 @@
     "test:coverage": "node --import ./tests/qa.js --experimental-test-coverage --test-coverage-lines=80 --test-coverage-branches=71 --test-coverage-functions=79 --test-coverage-include=\"backend/**/*.js\" --test --test-concurrency=1 tests/*.test.js tests/integration.js tests/*.integration.js",
     "db:qa": "node --import ./tests/qa.js backend/scripts/init.js",
     "benchmark": "node tests/benchmark.js",
+    "check:docs": "node scripts/check-docs.js",
     "check:frontend-secrets": "node scripts/check-frontend-secrets.js",
     "lint": "eslint eslint.config.js tests/offline.js tests/qa.js tests/accessibility.js tests/agent-security.integration.js --max-warnings=0",
     "lint:all": "eslint backend frontend/src frontend/vite.config.js scripts tests eslint.config.js --max-warnings=0",

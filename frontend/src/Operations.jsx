@@ -2,6 +2,7 @@ import {friendly,workspaceDay,stamp,inr,day,localStamp} from './common'
 import React, { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Bot, RotateCcw, Send, Mic, Square } from 'lucide-react'
+import { COPILOT_EXAMPLES } from '../../shared/copilot-instructions.js'
 import { api, useData, useApp, Load, Button, Field, Notice, PageHead, Badge, Empty } from './common'
 const endpoint = '/operations'
 function Form({ children, label, submit, onResult }) {
@@ -444,16 +445,6 @@ const SECTION_TABS = {
   reports: 'Reports',
   activity: 'Activity',
 }
-
-const COPILOT_EXAMPLES = [
-  'Aaj business ka status batao',
-  'Show pending invoices',
-  "Show today's attendance",
-  'Show pending salaries',
-  'Show open tasks',
-  'Generate daily business report',
-]
-
 
 export function Business({section}){
  if(section==='copilot')return <Copilot/>
