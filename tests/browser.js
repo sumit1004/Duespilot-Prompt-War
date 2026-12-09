@@ -22,6 +22,15 @@ async function waitForCount(locator, expected, description, timeoutMs = 5000) {
   }
   assert.equal(actual, expected, `Timed out waiting for ${description}; found ${actual}`)
 }
+function captureJsonResponse(responsePromise) {
+  return responsePromise.then(async (response) => {
+    try {
+      return { response, body: await response.json(), jsonError: null }
+    } catch (jsonError) {
+      return { response, body: null, jsonError }
+    }
+  })
+}
 // Use a separate local HTTP server, real MySQL, and deterministic offline integration configuration.
 env.GEMINI_API_KEY = ''
 env.LIVE_EMAIL_ENABLED = 'false'
@@ -39,15 +48,16 @@ const executable =
     'C:/Program Files/Google/Chrome/Application/chrome.exe',
     'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
   ].find(existsSync)
-let browser, signupEmail, demoContext, demoPeerContext, diagnosticPage
+let browser, signupEmail, demoContext, demoPeerContext
 const diagnosticContexts = []
+const diagnosticPages = []
 try {
   browser = await chromium.launch({ executablePath: executable, headless: true })
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
   diagnosticContexts.push(context)
   await context.tracing.start({ screenshots: true, snapshots: true, sources: true })
   const page = await context.newPage()
-  diagnosticPage = page
+  diagnosticPages.push(page)
   const errors = []
   observeRequests(page, errors)
   page.on('pageerror', (e) => errors.push(e.message))
@@ -65,6 +75,7 @@ try {
   diagnosticContexts.push(demoContext)
   await demoContext.tracing.start({ screenshots: true, snapshots: true, sources: true })
   const demoPage = await demoContext.newPage()
+  diagnosticPages.push(demoPage)
   observeRequests(demoPage, errors)
   demoPage.on('pageerror', (e) => errors.push(e.message))
   demoPage.on('console', (m) => {
@@ -121,6 +132,7 @@ try {
   diagnosticContexts.push(demoPeerContext)
   await demoPeerContext.tracing.start({ screenshots: true, snapshots: true, sources: true })
   const demoPeerPage = await demoPeerContext.newPage()
+  diagnosticPages.push(demoPeerPage)
   await demoPeerPage.goto(origin)
   const [peerEntry] = await Promise.all([
     demoPeerPage.waitForResponse(
@@ -159,12 +171,33 @@ try {
   const workflowRow = demoPage.getByRole('row').filter({ hasText: 'HD-INV-003' })
   await workflowRow.getByText('₹2,950').waitFor()
   await demoPage.getByRole('link', { name: 'AI Copilot', exact: true }).click()
-  await demoPage.getByRole('button', { name: 'Show pending invoices', exact: true }).click()
-  await demoPage
-    .getByRole('log')
-    .locator('.dp-answer')
-    .filter({ hasText: /pending invoices/i })
-    .waitFor()
+  const [copilotResponse] = await Promise.all([
+    demoPage.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === '/api/operations/copilot' &&
+        response.request().method() === 'POST',
+    ),
+    demoPage.getByRole('button', { name: 'Show pending invoices', exact: true }).click(),
+  ])
+  assert.equal(copilotResponse.status(), 200)
+  const copilotResult = await copilotResponse.json()
+  assert.equal(copilotResult.status, 'Completed')
+  assert.match(
+    copilotResult.summary,
+    /HD-INV-003\s+·\s+[^·\n]+\s+·\s+INR 2950\.00\s+due\s+\d{4}-\d{2}-\d{2}/,
+    'Copilot returns the overdue invoice with its current INR balance and due date',
+  )
+  const copilotAnswer = demoPage.getByRole('log').locator('.dp-answer')
+  await waitForCount(copilotAnswer, 1, 'the Copilot answer rendered from the API response')
+  await copilotAnswer.getByText('Completed', { exact: true }).waitFor()
+  const renderedSummary = copilotAnswer.locator('.pre')
+  assert.equal(
+    await renderedSummary.count(),
+    1,
+    'the Copilot answer contains one response paragraph',
+  )
+  await renderedSummary.waitFor()
+  assert.equal((await renderedSummary.innerText()).trim(), copilotResult.summary)
   await demoPage.getByRole('link', { name: 'Business Insights', exact: true }).click()
   await demoPage.locator('.dp-tabs').getByRole('link', { name: 'Reports', exact: true }).click()
   await demoPage.getByRole('heading', { name: 'Daily Business Report', exact: true }).waitFor()
@@ -175,21 +208,28 @@ try {
   assert.equal(demoAfterResetResponse.status(), 200)
   const demoAfterReset = await demoAfterResetResponse.json()
   assert.notEqual(demoBeforeReset, demoAfterReset.user.business_id)
-  const [exit] = await Promise.all([
-    demoPage.waitForResponse(
-      (response) =>
-        response.url().endsWith('/api/demo/exit') && response.request().method() === 'POST',
+  const [{ response: exit, body: exitBody, jsonError: exitJsonError }] = await Promise.all([
+    captureJsonResponse(
+      demoPage.waitForResponse(
+        (response) =>
+          response.url().endsWith('/api/demo/exit') && response.request().method() === 'POST',
+      ),
     ),
     demoPage.waitForURL(origin + '/', { waitUntil: 'domcontentloaded' }),
     demoPage.getByRole('status').getByRole('button', { name: 'Exit Demo' }).click(),
   ])
-  const exitBody = await exit.json().catch(() => ({}))
   assert.equal(
     exit.status(),
     200,
-    `Demo exit failed: HTTP ${exit.status()} ${String(exitBody.error || '').slice(0, 180)} URL=${demoPage.url()}`,
+    `Demo exit failed: HTTP ${exit.status()} ${String(exitBody?.error || exitJsonError?.message || '').slice(0, 180)} URL=${demoPage.url()}`,
+  )
+  assert.equal(
+    exitJsonError,
+    null,
+    `Demo exit returned invalid JSON: ${exitJsonError?.message || ''}`,
   )
   assert.equal(exitBody.ok, true, `Demo exit returned no success confirmation at ${demoPage.url()}`)
+  assert.equal(exitBody.demoMode, false, 'Anonymous demo exit confirms demo mode is disabled')
   await demoPage.waitForLoadState('domcontentloaded')
   const authAfterExitResponse = await demoPage.request.get(origin + '/api/auth/me')
   assert.equal(authAfterExitResponse.status(), 200)
@@ -222,17 +262,25 @@ try {
   assert.equal(peerAfterExit.status(), 200)
   assert.equal((await peerAfterExit.json()).user?.demo, true)
   assert.equal((await demoPeerPage.request.get(origin + '/api/invoices')).status(), 200)
-  const [peerExit] = await Promise.all([
-    demoPeerPage.waitForResponse(
-      (response) =>
-        response.url().endsWith('/api/demo/exit') && response.request().method() === 'POST',
-    ),
-    demoPeerPage.waitForURL(origin + '/', { waitUntil: 'domcontentloaded' }),
-    demoPeerPage.getByRole('status').getByRole('button', { name: 'Exit Demo' }).click(),
-  ])
-  const peerExitBody = await peerExit.json().catch(() => ({}))
+  const [{ response: peerExit, body: peerExitBody, jsonError: peerExitJsonError }] =
+    await Promise.all([
+      captureJsonResponse(
+        demoPeerPage.waitForResponse(
+          (response) =>
+            response.url().endsWith('/api/demo/exit') && response.request().method() === 'POST',
+        ),
+      ),
+      demoPeerPage.waitForURL(origin + '/', { waitUntil: 'domcontentloaded' }),
+      demoPeerPage.getByRole('status').getByRole('button', { name: 'Exit Demo' }).click(),
+    ])
   assert.equal(peerExit.status(), 200)
+  assert.equal(
+    peerExitJsonError,
+    null,
+    `Peer demo exit returned invalid JSON: ${peerExitJsonError?.message || ''}`,
+  )
   assert.equal(peerExitBody.ok, true)
+  assert.equal(peerExitBody.demoMode, false)
   await demoPeerPage.waitForLoadState('domcontentloaded')
   await demoPeerPage.getByRole('heading', { name: /Less chasing/ }).waitFor()
   await demoPeerContext.close()
@@ -273,17 +321,25 @@ try {
   ])
   assert.equal(ownerDemoEntry.status(), 200)
   await page.getByRole('heading', { name: /Welcome, Demo/ }).waitFor()
-  const [ownerExit] = await Promise.all([
-    page.waitForResponse(
-      (response) =>
-        response.url().endsWith('/api/demo/exit') && response.request().method() === 'POST',
-    ),
-    page.waitForURL(origin + '/app/overview', { waitUntil: 'domcontentloaded' }),
-    page.getByRole('status').getByRole('button', { name: 'Exit Demo' }).click(),
-  ])
-  const ownerExitBody = await ownerExit.json().catch(() => ({}))
+  const [{ response: ownerExit, body: ownerExitBody, jsonError: ownerExitJsonError }] =
+    await Promise.all([
+      captureJsonResponse(
+        page.waitForResponse(
+          (response) =>
+            response.url().endsWith('/api/demo/exit') && response.request().method() === 'POST',
+        ),
+      ),
+      page.waitForURL(origin + '/app/overview', { waitUntil: 'domcontentloaded' }),
+      page.getByRole('status').getByRole('button', { name: 'Exit Demo' }).click(),
+    ])
   assert.equal(ownerExit.status(), 200)
+  assert.equal(
+    ownerExitJsonError,
+    null,
+    `Owner demo exit returned invalid JSON: ${ownerExitJsonError?.message || ''}`,
+  )
   assert.equal(ownerExitBody.ok, true)
+  assert.equal(ownerExitBody.demoMode, false)
   await page.waitForLoadState('domcontentloaded')
   const ownerAfterExitResponse = await page.request.get(origin + '/api/auth/me')
   assert.equal(ownerAfterExitResponse.status(), 200)
@@ -723,7 +779,11 @@ try {
       .update(`${plinkId}|${refId}|paid|${payId}`)
       .digest('hex')
 
-    const pubPage = await browser.newPage({ viewport: { width: 1280, height: 800 } })
+    const receiptContext = await browser.newContext({ viewport: { width: 1280, height: 800 } })
+    diagnosticContexts.push(receiptContext)
+    await receiptContext.tracing.start({ screenshots: true, snapshots: true, sources: true })
+    const pubPage = await receiptContext.newPage()
+    diagnosticPages.push(pubPage)
     observeRequests(pubPage, errors)
     pubPage.on('pageerror', (e) => errors.push(e.message))
     pubPage.on('console', (m) => {
@@ -760,24 +820,47 @@ try {
     'Browser PASS: six-worker Excel import, editing, manual worker, campaign, payroll, assistant, mobile Workforce, landing, signup, manual invoice, partial payment, evidence download, settings, mobile layout, Razorpay gateway UI, and universal multi-file upload.',
   )
 } catch (error) {
+  const currentUrls = diagnosticPages
+    .filter((page) => !page.isClosed())
+    .map((page) => {
+      const url = new URL(page.url())
+      return `${url.origin}${url.pathname}`
+    })
+  console.error(
+    `Browser regression failed; open page URLs: ${currentUrls.join(', ') || '(none)'}:\n${error?.stack || error}`,
+  )
   try {
-    const url = diagnosticPage?.url() || '(no page URL available)'
-    console.error(`Browser regression failed at ${url}:\n${error?.stack || error}`)
-    await mkdir('test-results', { recursive: true })
-    if (diagnosticPage && !diagnosticPage.isClosed()) {
-      await diagnosticPage.screenshot({ path: 'test-results/browser-failure.png', fullPage: true })
-    }
-    for (const [index, context] of diagnosticContexts.entries()) {
+    await mkdir('artifacts', { recursive: true })
+  } catch (diagnosticError) {
+    console.error(
+      `Browser artifact directory could not be created: ${diagnosticError?.message || diagnosticError}`,
+    )
+  }
+  try {
+    for (const [index, page] of diagnosticPages.entries()) {
+      if (page.isClosed()) continue
       try {
-        await context.tracing.stop({ path: `test-results/browser-failure-${index + 1}.zip` })
-      } catch (traceError) {
-        console.error(`Trace ${index + 1} was unavailable: ${traceError?.message || traceError}`)
+        await page.screenshot({
+          path: `artifacts/browser-failure-${index + 1}.png`,
+          fullPage: true,
+        })
+      } catch (screenshotError) {
+        console.error(
+          `Page ${index + 1} screenshot was unavailable: ${screenshotError?.message || screenshotError}`,
+        )
       }
     }
   } catch (diagnosticError) {
     console.error(
-      `Browser failure diagnostics could not be fully captured: ${diagnosticError?.message || diagnosticError}`,
+      `Browser failure screenshots were unavailable: ${diagnosticError?.message || diagnosticError}`,
     )
+  }
+  for (const [index, context] of diagnosticContexts.entries()) {
+    try {
+      await context.tracing.stop({ path: `artifacts/browser-failure-${index + 1}.zip` })
+    } catch (traceError) {
+      console.error(`Trace ${index + 1} was unavailable: ${traceError?.message || traceError}`)
+    }
   }
   throw error
 } finally {

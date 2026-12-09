@@ -830,7 +830,7 @@ function Copilot() {
           }}
         >
           <div className="copilot-voice-controls">
-            <button type="button" className="btn" aria-label={recording?'Stop voice recording':'Start voice recording'} disabled={busy||transcribing} onClick={recording?stopVoice:startVoice}>{recording?<Square size={15}/>:<Mic size={16}/>} {recording?'Stop recording':'Speak'}</button>
+            <button type="button" className="btn" aria-label={recording?'Stop recording, stop voice recording':'Speak, start voice recording'} disabled={busy||transcribing} onClick={recording?stopVoice:startVoice}>{recording?<Square size={15}/>:<Mic size={16}/>} {recording?'Stop recording':'Speak'}</button>
             {recording&&<span role="status">Recording · stops after 60 seconds</span>}{transcribing&&<span role="status">Transcribing with Gemini…</span>}
           </div>
           {voiceNotice&&<p className="voice-notice" role="status">{voiceNotice}</p>}

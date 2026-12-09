@@ -20,6 +20,17 @@ export async function auditPage(page, name, errors) {
     'review:',
     incomplete.map((rule) => rule.id).join(', ') || 'none',
   )
+  for (const rule of incomplete) {
+    for (const node of rule.nodes) {
+      console.log(
+        name,
+        'axe manual review detail:',
+        rule.id,
+        node.target.join(' '),
+        node.any.map((check) => check.message).join(' '),
+      )
+    }
+  }
 }
 
 export function observeRequests(page, errors) {

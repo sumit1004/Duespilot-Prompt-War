@@ -638,7 +638,17 @@ const campaigns=d.campaigns||[]
                 </tr>
               </thead>
               <tbody>
-                {visibleWorkers.map((w) => (
+                {visibleWorkers.length === 0 ? (
+                  <tr>
+                    <td colSpan={6}>
+                      <Empty>
+                        {d.workers.length
+                          ? 'No workers match the current filters.'
+                          : 'Add your first worker or import a spreadsheet.'}
+                      </Empty>
+                    </td>
+                  </tr>
+                ) : visibleWorkers.map((w) => (
                     <tr key={w.id}>
                       <td>
                         {w.name}
@@ -678,8 +688,6 @@ const campaigns=d.campaigns||[]
               </tbody>
             </table>
           </div>
-          {!d.workers.length && <Empty>Add your first worker or import a spreadsheet.</Empty>}
-          {d.workers.length > 0 && !visibleWorkers.length && <Empty>No workers match the current filters.</Empty>}
         </section>
       )}
 
@@ -798,7 +806,13 @@ const campaigns=d.campaigns||[]
                 </tr>
               </thead>
               <tbody>
-                {ledger.map((p) => (
+                {ledger.length === 0 ? (
+                  <tr>
+                    <td colSpan={8}>
+                      <Empty>Generate payroll after adding worker salaries.</Empty>
+                    </td>
+                  </tr>
+                ) : ledger.map((p) => (
                   <tr key={p.id}>
                     <td>{p.name}</td>
                     <td>{p.period}</td>
@@ -817,7 +831,6 @@ const campaigns=d.campaigns||[]
               </tbody>
             </table>
           </div>
-          {!ledger.length && <Empty>Generate payroll after adding worker salaries.</Empty>}
           {payments.length > 0 && (
             <>
               <h3>Verified salary payments</h3>

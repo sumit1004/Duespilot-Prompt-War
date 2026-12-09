@@ -106,6 +106,7 @@ jobs:
         run: npm run check:frontend-secrets
 
       - name: Initialize isolated QA database
+        id: qa_database
         run: npm run db:qa
 
       - name: Run serial integration tests
@@ -119,14 +120,17 @@ jobs:
           npm run test:coverage 2>&1 | tee artifacts/coverage-report.txt
 
       - name: Install Playwright Chromium
+        if: ${{ !cancelled() && steps.qa_database.outcome == 'success' }}
         run: npx playwright install --with-deps chromium
 
       - name: Run browser regression
+        if: ${{ !cancelled() && steps.qa_database.outcome == 'success' }}
         run: |
           set -o pipefail
           npm run test:browser 2>&1 | tee artifacts/browser-tests.txt
 
       - name: Run accessibility and responsive checks
+        if: ${{ !cancelled() && steps.qa_database.outcome == 'success' }}
         run: |
           set -o pipefail
           npm run test:accessibility 2>&1 | tee artifacts/accessibility-tests.txt

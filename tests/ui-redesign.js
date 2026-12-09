@@ -143,8 +143,25 @@ try {
           await page.getByText(label, { exact: true }).waitFor()
         await page.getByRole('heading', { name: 'Google Maps' }).waitFor()
       }
-      if (route === 'copilot')
-        await page.getByRole('button', { name: 'Start voice recording' }).waitFor()
+      if (route === 'copilot') {
+        const voiceControl = page.getByRole('button', {
+          name: 'Speak, start voice recording',
+          exact: true,
+        })
+        await voiceControl.waitFor()
+        assert.equal((await voiceControl.innerText()).trim(), 'Speak')
+      }
+      if (route === 'integrations') {
+        for (const label of ['Gmail actions', 'Gemini AI actions', 'WhatsApp actions']) {
+          const actionsControl = page.getByRole('button', {
+            name: `••• ${label}`,
+            exact: true,
+          })
+          await actionsControl.waitFor()
+          assert.equal((await actionsControl.innerText()).trim(), '•••', label)
+          assert.ok((await actionsControl.getAttribute('aria-label')).includes('•••'), label)
+        }
+      }
       if (route === 'reports')
         for (const label of ['Export to Sheets', 'Save to Drive', 'Export to Docs'])
           await page.getByRole('button', { name: label }).waitFor()
@@ -205,11 +222,20 @@ try {
   await uploadDialog.getByRole('button', { name: 'Import from Google Sheets' }).waitFor()
   await uploadDialog.getByRole('button', { name: 'Import from Google Drive' }).waitFor()
   await photoInput.setInputFiles({
-    name: 'invoice-photo.jpg',
-    mimeType: 'image/jpeg',
-    buffer: Buffer.from('/9j/2Q==', 'base64'),
+    name: 'invoice-photo.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNg2BLwHwADwAIEYvoaEgAAAABJRU5ErkJggg==',
+      'base64',
+    ),
   })
-  await uploadDialog.getByRole('img', { name: 'Preview of invoice-photo.jpg' }).waitFor()
+  const photoPreview = uploadDialog.getByRole('img', { name: 'Preview of invoice-photo.png' })
+  await photoPreview.waitFor()
+  await photoPreview.evaluate((image) => image.decode())
+  assert.ok(
+    (await photoPreview.evaluate((image) => image.naturalWidth)) > 0,
+    'invoice photo preview decodes successfully',
+  )
   await uploadDialog
     .getByText(/Image scanning is unavailable; enter and confirm the invoice details manually/i)
     .waitFor()
@@ -220,26 +246,38 @@ try {
     true,
     'unreviewed image data cannot be imported',
   )
-  await uploadDialog.getByRole('button', { name: 'Remove invoice-photo.jpg' }).click()
+  await uploadDialog.getByRole('button', { name: 'Remove invoice-photo.png' }).click()
   await photoButton.waitFor()
   await page.setViewportSize({ width: 1440, height: 1000 })
   assert.deepEqual(errors, [])
 } catch (error) {
+  console.error(
+    `UI redesign browser test failed at ${diagnosticPage?.url() || '(no page URL available)'}:\n${error?.stack || error}`,
+  )
   try {
+    await mkdir('artifacts', { recursive: true })
+  } catch (diagnosticError) {
     console.error(
-      `UI redesign browser test failed at ${diagnosticPage?.url() || '(no page URL available)'}:\n${error?.stack || error}`,
+      `Accessibility artifact directory could not be created: ${diagnosticError?.message || diagnosticError}`,
     )
-    await mkdir('test-results', { recursive: true })
+  }
+  try {
     if (diagnosticPage && !diagnosticPage.isClosed()) {
       await diagnosticPage.screenshot({
-        path: 'test-results/ui-redesign-failure.png',
+        path: 'artifacts/ui-redesign-failure.png',
         fullPage: true,
       })
     }
-    await diagnosticContext?.tracing.stop({ path: 'test-results/ui-redesign-failure.zip' })
   } catch (diagnosticError) {
     console.error(
-      `UI redesign diagnostics could not be fully captured: ${diagnosticError?.message || diagnosticError}`,
+      `Accessibility failure screenshot was unavailable: ${diagnosticError?.message || diagnosticError}`,
+    )
+  }
+  try {
+    await diagnosticContext?.tracing.stop({ path: 'artifacts/ui-redesign-failure.zip' })
+  } catch (diagnosticError) {
+    console.error(
+      `Accessibility trace was unavailable: ${diagnosticError?.message || diagnosticError}`,
     )
   }
   throw error

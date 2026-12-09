@@ -6,6 +6,7 @@ private/
 dist/
 *.log
 test-results/
+artifacts/
 .wwebjs_auth/
 .wwebjs_cache/
 whatsapp-sessions/

@@ -44,7 +44,7 @@ export function createApp() {
     helmet({
       strictTransportSecurity: env.COOKIE_SECURE === 'true' ? undefined : false,
       crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
-      contentSecurityPolicy: { directives: { 'upgrade-insecure-requests': null, scriptSrc:["'self'",'https://apis.google.com'],connectSrc:["'self'",'https://identitytoolkit.googleapis.com','https://securetoken.googleapis.com','https://www.googleapis.com','https://oauth2.googleapis.com','https://accounts.google.com','https://firebaseinstallations.googleapis.com'],frameSrc:["'self'",'https://www.google.com','https://accounts.google.com','https://*.firebaseapp.com'],imgSrc:["'self'",'data:','https://www.google.com','https://*.googleusercontent.com'] } },
+      contentSecurityPolicy: { directives: { 'upgrade-insecure-requests': null, scriptSrc:["'self'",'https://apis.google.com'],connectSrc:["'self'",'https://identitytoolkit.googleapis.com','https://securetoken.googleapis.com','https://www.googleapis.com','https://oauth2.googleapis.com','https://accounts.google.com','https://firebaseinstallations.googleapis.com'],frameSrc:["'self'",'https://www.google.com','https://accounts.google.com','https://*.firebaseapp.com'],imgSrc:["'self'",'data:','blob:','https://www.google.com','https://*.googleusercontent.com'] } },
     }),
   )
   app.use(
