@@ -39,11 +39,15 @@ const executable =
     'C:/Program Files/Google/Chrome/Application/chrome.exe',
     'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
   ].find(existsSync)
-let browser, signupEmail, demoContext, demoPeerContext
+let browser, signupEmail, demoContext, demoPeerContext, diagnosticPage
+const diagnosticContexts = []
 try {
   browser = await chromium.launch({ executablePath: executable, headless: true })
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
+  diagnosticContexts.push(context)
+  await context.tracing.start({ screenshots: true, snapshots: true, sources: true })
   const page = await context.newPage()
+  diagnosticPage = page
   const errors = []
   observeRequests(page, errors)
   page.on('pageerror', (e) => errors.push(e.message))
@@ -58,6 +62,8 @@ try {
 
   // Focused Demo Mode journey: entry, isolated peer, workflow, Copilot, reports, reset and exit.
   demoContext = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
+  diagnosticContexts.push(demoContext)
+  await demoContext.tracing.start({ screenshots: true, snapshots: true, sources: true })
   const demoPage = await demoContext.newPage()
   observeRequests(demoPage, errors)
   demoPage.on('pageerror', (e) => errors.push(e.message))
@@ -65,12 +71,27 @@ try {
     if (m.type() === 'error') errors.push(m.text())
   })
   await demoPage.goto(origin)
-  const entryResponse = demoPage.waitForResponse((response) => response.url().endsWith('/api/demo/enter') && response.request().method() === 'POST')
-  await demoPage.getByRole('main').getByRole('button', { name: /Explore Demo/ }).click()
-  const entry = await entryResponse
+  const [entry] = await Promise.all([
+    demoPage.waitForResponse(
+      (response) =>
+        response.url().endsWith('/api/demo/enter') && response.request().method() === 'POST',
+    ),
+    demoPage
+      .locator('.hero-buttons')
+      .getByRole('button', { name: 'Explore Demo', exact: true })
+      .click(),
+  ])
   const entryBody = await entry.json().catch(() => ({}))
-  assert.equal(entry.status(), 200, `Demo entry failed: HTTP ${entry.status()} ${String(entryBody.error || '').slice(0, 180)} URL=${demoPage.url()}`)
-  assert.equal(entryBody.user?.demo, true, `Demo entry returned no authorized demo profile at ${demoPage.url()}`)
+  assert.equal(
+    entry.status(),
+    200,
+    `Demo entry failed: HTTP ${entry.status()} ${String(entryBody.error || '').slice(0, 180)} URL=${demoPage.url()}`,
+  )
+  assert.equal(
+    entryBody.user?.demo,
+    true,
+    `Demo entry returned no authorized demo profile at ${demoPage.url()}`,
+  )
   const authProfileResponse = await demoPage.request.get(origin + '/api/auth/me')
   assert.equal(authProfileResponse.status(), 200)
   const authProfile = await authProfileResponse.json()
@@ -79,9 +100,15 @@ try {
     await demoPage.getByRole('heading', { name: /Welcome, Demo/ }).waitFor()
   } catch (error) {
     const visible = await demoPage.locator('[role="alert"], .notice.bad').allTextContents()
-    throw new Error(`Demo dashboard navigation failed at ${demoPage.url()}: ${visible.join(' | ').slice(0, 300)}; ${error.message}`, { cause: error })
+    throw new Error(
+      `Demo dashboard navigation failed at ${demoPage.url()}: ${visible.join(' | ').slice(0, 300)}; ${error.message}`,
+      { cause: error },
+    )
   }
-  await demoPage.getByRole('status').getByText('Demo Mode — Sample data. No real messages or payments.').waitFor()
+  await demoPage
+    .getByRole('status')
+    .getByText('Demo Mode — Sample data. No real messages or payments.')
+    .waitFor()
   const demoBeforeResponse = await demoPage.request.get(origin + '/api/invoices')
   assert.equal(demoBeforeResponse.status(), 200)
   const demoBefore = await demoBeforeResponse.json()
@@ -91,11 +118,21 @@ try {
   assert.equal(await demoPage.getByRole('row').count(), 7)
   const demoBeforeOutstanding = demoBefore.find((row) => row.number === 'HD-INV-003').outstanding
   demoPeerContext = await browser.newContext({ viewport: { width: 390, height: 844 } })
+  diagnosticContexts.push(demoPeerContext)
+  await demoPeerContext.tracing.start({ screenshots: true, snapshots: true, sources: true })
   const demoPeerPage = await demoPeerContext.newPage()
   await demoPeerPage.goto(origin)
-  const peerEntryResponse = demoPeerPage.waitForResponse((response) => response.url().endsWith('/api/demo/enter') && response.request().method() === 'POST')
-  await demoPeerPage.getByRole('main').getByRole('button', { name: /Explore Demo/ }).click()
-  assert.equal((await peerEntryResponse).status(), 200)
+  const [peerEntry] = await Promise.all([
+    demoPeerPage.waitForResponse(
+      (response) =>
+        response.url().endsWith('/api/demo/enter') && response.request().method() === 'POST',
+    ),
+    demoPeerPage
+      .locator('.hero-buttons')
+      .getByRole('button', { name: 'Explore Demo', exact: true })
+      .click(),
+  ])
+  assert.equal(peerEntry.status(), 200)
   await demoPeerPage.getByRole('heading', { name: /Welcome, Demo/ }).waitFor()
   const [demoIdentityResponse, peerIdentityResponse] = await Promise.all([
     demoPage.request.get(origin + '/api/auth/me'),
@@ -108,9 +145,11 @@ try {
     peerIdentityResponse.json(),
   ])
   assert.notEqual(demoIdentity.user.business_id, peerIdentity.user.business_id)
-  const workflowResponse = demoPage.waitForResponse((response) => response.url().endsWith('/api/demo/workflow'))
-  await demoPage.getByRole('status').getByRole('button', { name: 'Run Demo Workflow' }).click()
-  assert.equal((await workflowResponse).status(), 200)
+  const [workflowResponse] = await Promise.all([
+    demoPage.waitForResponse((response) => response.url().endsWith('/api/demo/workflow')),
+    demoPage.getByRole('status').getByRole('button', { name: 'Run Demo Workflow' }).click(),
+  ])
+  assert.equal(workflowResponse.status(), 200)
   const demoAfterResponse = await demoPage.request.get(origin + '/api/invoices')
   assert.equal(demoAfterResponse.status(), 200)
   const demoAfter = await demoAfterResponse.json()
@@ -136,41 +175,64 @@ try {
   assert.equal(demoAfterResetResponse.status(), 200)
   const demoAfterReset = await demoAfterResetResponse.json()
   assert.notEqual(demoBeforeReset, demoAfterReset.user.business_id)
-  const exitResponse = demoPage.waitForResponse((response) => response.url().endsWith('/api/demo/exit') && response.request().method() === 'POST')
-  const exitNavigation = demoPage.waitForURL(origin + '/', { waitUntil: 'domcontentloaded' })
-  await demoPage.getByRole('status').getByRole('button', { name: 'Exit Demo' }).click()
-  const exit = await exitResponse
+  const [exit] = await Promise.all([
+    demoPage.waitForResponse(
+      (response) =>
+        response.url().endsWith('/api/demo/exit') && response.request().method() === 'POST',
+    ),
+    demoPage.waitForURL(origin + '/', { waitUntil: 'domcontentloaded' }),
+    demoPage.getByRole('status').getByRole('button', { name: 'Exit Demo' }).click(),
+  ])
   const exitBody = await exit.json().catch(() => ({}))
-  assert.equal(exit.status(), 200, `Demo exit failed: HTTP ${exit.status()} ${String(exitBody.error || '').slice(0, 180)} URL=${demoPage.url()}`)
+  assert.equal(
+    exit.status(),
+    200,
+    `Demo exit failed: HTTP ${exit.status()} ${String(exitBody.error || '').slice(0, 180)} URL=${demoPage.url()}`,
+  )
   assert.equal(exitBody.ok, true, `Demo exit returned no success confirmation at ${demoPage.url()}`)
-  await exitNavigation
   await demoPage.waitForLoadState('domcontentloaded')
   const authAfterExitResponse = await demoPage.request.get(origin + '/api/auth/me')
   assert.equal(authAfterExitResponse.status(), 200)
   const authAfterExit = await authAfterExitResponse.json()
-  assert.equal(authAfterExit.user, null, `Anonymous demo exit restored an unexpected profile at ${demoPage.url()}`)
+  assert.equal(
+    authAfterExit.user,
+    null,
+    `Anonymous demo exit restored an unexpected profile at ${demoPage.url()}`,
+  )
   const protectedAfterExit = await demoPage.request.get(origin + '/api/invoices')
-  assert.ok([401, 403].includes(protectedAfterExit.status()), `Demo records remained accessible after exit: HTTP ${protectedAfterExit.status()}`)
+  assert.ok(
+    [401, 403].includes(protectedAfterExit.status()),
+    `Demo records remained accessible after exit: HTTP ${protectedAfterExit.status()}`,
+  )
   try {
     await demoPage.getByRole('heading', { name: /Less chasing/ }).waitFor()
   } catch (error) {
     const visible = await demoPage.locator('[role="alert"], .notice.bad').allTextContents()
-    throw new Error(`Demo exit navigation failed: HTTP ${exit.status()} URL=${demoPage.url()} visible=${visible.join(' | ').slice(0, 300)}; ${error.message}`, { cause: error })
+    throw new Error(
+      `Demo exit navigation failed: HTTP ${exit.status()} URL=${demoPage.url()} visible=${visible.join(' | ').slice(0, 300)}; ${error.message}`,
+      { cause: error },
+    )
   }
   assert.equal(new URL(demoPage.url()).pathname, '/')
-  assert.equal(await demoPage.getByText('Demo Mode — Sample data. No real messages or payments.').count(), 0)
+  assert.equal(
+    await demoPage.getByText('Demo Mode — Sample data. No real messages or payments.').count(),
+    0,
+  )
   const peerAfterExit = await demoPeerPage.request.get(origin + '/api/auth/me')
   assert.equal(peerAfterExit.status(), 200)
   assert.equal((await peerAfterExit.json()).user?.demo, true)
   assert.equal((await demoPeerPage.request.get(origin + '/api/invoices')).status(), 200)
-  const peerExitResponse = demoPeerPage.waitForResponse((response) => response.url().endsWith('/api/demo/exit') && response.request().method() === 'POST')
-  const peerExitNavigation = demoPeerPage.waitForURL(origin + '/', { waitUntil: 'domcontentloaded' })
-  await demoPeerPage.getByRole('status').getByRole('button', { name: 'Exit Demo' }).click()
-  const peerExit = await peerExitResponse
+  const [peerExit] = await Promise.all([
+    demoPeerPage.waitForResponse(
+      (response) =>
+        response.url().endsWith('/api/demo/exit') && response.request().method() === 'POST',
+    ),
+    demoPeerPage.waitForURL(origin + '/', { waitUntil: 'domcontentloaded' }),
+    demoPeerPage.getByRole('status').getByRole('button', { name: 'Exit Demo' }).click(),
+  ])
   const peerExitBody = await peerExit.json().catch(() => ({}))
   assert.equal(peerExit.status(), 200)
   assert.equal(peerExitBody.ok, true)
-  await peerExitNavigation
   await demoPeerPage.waitForLoadState('domcontentloaded')
   await demoPeerPage.getByRole('heading', { name: /Less chasing/ }).waitFor()
   await demoPeerContext.close()
@@ -178,7 +240,10 @@ try {
   await demoContext.close()
   demoContext = null
 
-  await page.getByRole('main').getByRole('link', { name: 'Create Workspace', exact: true }).click()
+  await page
+    .locator('.hero-buttons')
+    .getByRole('link', { name: 'Create Workspace', exact: true })
+    .click()
   signupEmail = randomUUID() + '@example.invalid'
   await page.getByLabel('Full name').fill('Browser Owner')
   await page.getByLabel('Business name').fill('Browser Business')
@@ -196,19 +261,29 @@ try {
 
   // An owner entering Demo Mode keeps the normal session underneath it; exit must restore it.
   await page.goto(origin)
-  const ownerDemoEntryResponse = page.waitForResponse((response) => response.url().endsWith('/api/demo/enter') && response.request().method() === 'POST')
-  await page.getByRole('main').getByRole('button', { name: /Explore Demo/ }).click()
-  const ownerDemoEntry = await ownerDemoEntryResponse
+  const [ownerDemoEntry] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.url().endsWith('/api/demo/enter') && response.request().method() === 'POST',
+    ),
+    page
+      .locator('.hero-buttons')
+      .getByRole('button', { name: 'Explore Demo', exact: true })
+      .click(),
+  ])
   assert.equal(ownerDemoEntry.status(), 200)
   await page.getByRole('heading', { name: /Welcome, Demo/ }).waitFor()
-  const ownerExitResponse = page.waitForResponse((response) => response.url().endsWith('/api/demo/exit') && response.request().method() === 'POST')
-  const ownerExitNavigation = page.waitForURL(origin + '/app/overview', { waitUntil: 'domcontentloaded' })
-  await page.getByRole('status').getByRole('button', { name: 'Exit Demo' }).click()
-  const ownerExit = await ownerExitResponse
+  const [ownerExit] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.url().endsWith('/api/demo/exit') && response.request().method() === 'POST',
+    ),
+    page.waitForURL(origin + '/app/overview', { waitUntil: 'domcontentloaded' }),
+    page.getByRole('status').getByRole('button', { name: 'Exit Demo' }).click(),
+  ])
   const ownerExitBody = await ownerExit.json().catch(() => ({}))
   assert.equal(ownerExit.status(), 200)
   assert.equal(ownerExitBody.ok, true)
-  await ownerExitNavigation
   await page.waitForLoadState('domcontentloaded')
   const ownerAfterExitResponse = await page.request.get(origin + '/api/auth/me')
   assert.equal(ownerAfterExitResponse.status(), 200)
@@ -221,13 +296,28 @@ try {
   await page.getByRole('link', { name: 'Workforce', exact: true }).click()
   await page.getByRole('button', { name: 'Import Excel' }).click()
   const workerBook = XLSX.utils.book_new()
-  XLSX.utils.book_append_sheet(workerBook, XLSX.utils.aoa_to_sheet([
-    ['Full name', 'Monthly salary', 'Mobile number', 'Notification consent'],
-    ...Array.from({ length: 6 }, (_, i) => ['Browser worker ' + i, '123.45', '+1202555010' + i, 'Yes'])
-  ]), 'Workers')
-  const workerFile = page.getByLabel('Drop an Excel or CSV file here, or choose a file', { exact: true })
+  XLSX.utils.book_append_sheet(
+    workerBook,
+    XLSX.utils.aoa_to_sheet([
+      ['Full name', 'Monthly salary', 'Mobile number', 'Notification consent'],
+      ...Array.from({ length: 6 }, (_, i) => [
+        'Browser worker ' + i,
+        '123.45',
+        '+1202555010' + i,
+        'Yes',
+      ]),
+    ]),
+    'Workers',
+  )
+  const workerFile = page.getByLabel('Drop an Excel or CSV file here, or choose a file', {
+    exact: true,
+  })
   await waitForCount(workerFile, 1, 'the worker spreadsheet picker')
-  await workerFile.setInputFiles({ name: 'workers.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: XLSX.write(workerBook, { type: 'buffer', bookType: 'xlsx' }) })
+  await workerFile.setInputFiles({
+    name: 'workers.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: XLSX.write(workerBook, { type: 'buffer', bookType: 'xlsx' }),
+  })
   await page.getByLabel('Full name row 1', { exact: true }).fill('Edited preview worker')
   await page.getByRole('button', { name: 'Import all 6' }).click()
   await page.getByRole('row').filter({ hasText: 'Edited preview worker' }).waitFor()
@@ -243,14 +333,19 @@ try {
   await manualRow.getByRole('button', { name: 'Deactivate' }).click()
   await manualRow.getByRole('button', { name: 'Reactivate' }).waitFor()
   await auditPage(page, 'populated workers', errors)
-  await page.getByRole('navigation', { name: 'Workforce sections' }).getByRole('link', { name: 'Tasks' }).click()
+  await page
+    .getByRole('navigation', { name: 'Workforce sections' })
+    .getByRole('link', { name: 'Tasks' })
+    .click()
   const assign = page.getByRole('button', { name: 'Assign task' })
   await assign.focus()
   await page.keyboard.press('Enter')
   const assignment = page.getByRole('dialog', { name: 'Assign task' })
   await assignment.getByLabel('Task title').fill('Reconcile synthetic fixtures')
   await assignment.locator('select[name=ids]').selectOption({ index: 0 })
-  await assignment.getByLabel('Deadline in workspace time').fill(new Date(Date.now() + 172800000).toISOString().slice(0, 16))
+  await assignment
+    .getByLabel('Deadline in workspace time')
+    .fill(new Date(Date.now() + 172800000).toISOString().slice(0, 16))
   await assignment.getByRole('button', { name: 'Assign task' }).click()
   await assignment.getByText(/Assigned TASK-/).waitFor()
   await page.keyboard.press('Escape')
@@ -263,15 +358,28 @@ try {
   await page.getByRole('button', { name: 'Send Notification', exact: true }).click()
   await page.getByLabel('Attachment').waitFor()
   await page.getByText(/WhatsApp is disconnected/i).waitFor()
-  await page.getByRole('button', { name: 'Close dialog', exact: true }).click().catch(() => page.keyboard.press('Escape'))
+  await page
+    .getByRole('button', { name: 'Close dialog', exact: true })
+    .click()
+    .catch(() => page.keyboard.press('Escape'))
   await page.setViewportSize({ width: 390, height: 844 })
-  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), JSON.stringify(await page.locator('body *').evaluateAll(nodes => nodes.filter(n => n.getBoundingClientRect().right > innerWidth + 1).slice(0, 12).map(n => [n.tagName, n.className, Math.ceil(n.getBoundingClientRect().right)]))))
+  assert.ok(
+    await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+    JSON.stringify(
+      await page.locator('body *').evaluateAll((nodes) =>
+        nodes
+          .filter((n) => n.getBoundingClientRect().right > innerWidth + 1)
+          .slice(0, 12)
+          .map((n) => [n.tagName, n.className, Math.ceil(n.getBoundingClientRect().right)]),
+      ),
+    ),
+  )
   await page.setViewportSize({ width: 1440, height: 1000 })
   await page.getByRole('link', { name: 'Payroll', exact: true }).click()
   await page.getByRole('button', { name: 'Generate this month' }).click()
   const recordPaymentButtons = page.getByRole('button', { name: 'Record payment', exact: true })
   await waitForCount(recordPaymentButtons, 6, 'the six generated payroll payment actions')
-  const visit = async name => page.getByRole('link', { name, exact: true }).click()
+  const visit = async (name) => page.getByRole('link', { name, exact: true }).click()
   await visit('AI Copilot')
   await page.getByRole('button', { name: 'Show pending salaries', exact: true }).click()
   await page.getByText(/Pending salaries this month: INR 740.70/).waitFor()
@@ -279,7 +387,15 @@ try {
   await page.getByLabel('Message AI Copilot').fill("Show this month's pending salaries")
   await page.getByRole('button', { name: 'Send instruction', exact: true }).click()
   await page.getByText(/Pending salaries this month: INR 740.70/).waitFor()
-  for (const [parent, tab, title] of [['Receivables', 'Recovery', 'Recovery'], ['Workforce', 'Tasks', 'Tasks'], ['Workforce', 'Attendance', 'Attendance'], ['Business Insights', 'Cash Flow', 'Cash Flow'], ['Business Insights', 'Reports', 'Reports'], ['Business Insights', 'Impact', 'Impact'], ['Business Insights', 'Activity', 'Activity']]) {
+  for (const [parent, tab, title] of [
+    ['Receivables', 'Recovery', 'Recovery'],
+    ['Workforce', 'Tasks', 'Tasks'],
+    ['Workforce', 'Attendance', 'Attendance'],
+    ['Business Insights', 'Cash Flow', 'Cash Flow'],
+    ['Business Insights', 'Reports', 'Reports'],
+    ['Business Insights', 'Impact', 'Impact'],
+    ['Business Insights', 'Activity', 'Activity'],
+  ]) {
     await visit(parent)
     await page.locator('.dp-tabs').getByRole('link', { name: tab, exact: true }).click()
     const routeHeading = page.getByRole('main').getByRole('heading', { name: title, exact: true })
@@ -287,7 +403,11 @@ try {
     await routeHeading.waitFor()
   }
   await visit('Overview')
-  for (const label of ['Outstanding payments', 'Pending payroll', 'Active workers', 'Open tasks']) await page.locator('.dp-kpis').getByText(label).waitFor()
+  for (const label of ['Outstanding payments', 'Pending payroll', 'Active workers', 'Open tasks']) {
+    const kpiLabel = page.locator('.dp-kpis').getByText(label, { exact: true })
+    await waitForCount(kpiLabel, 1, `the ${label} KPI label`)
+    await kpiLabel.waitFor()
+  }
   await visit('Receivables')
   await page.getByRole('button', { name: 'Add Invoice', exact: true }).click()
   await page.getByRole('heading', { name: 'Upload invoices' }).waitFor()
@@ -322,17 +442,34 @@ try {
   await page.getByRole('link', { name: 'Export evidence' }).click()
   assert.match((await download).suggestedFilename(), /\.pdf$/)
   await page.getByRole('link', { name: 'Inbox', exact: true }).click()
-  await page.getByRole('group', { name: 'Filter inbox channel' }).getByRole('button', { name: 'WhatsApp', exact: true }).waitFor()
+  await page
+    .getByRole('group', { name: 'Filter inbox channel' })
+    .getByRole('button', { name: 'WhatsApp', exact: true })
+    .waitFor()
   assert.equal(await page.getByRole('group', { name: 'Filter by channel' }).count(), 0)
-  await page.getByRole('navigation', { name: 'Workspace navigation' }).getByRole('link', { name: 'Settings', exact: true }).click()
+  await page
+    .getByRole('navigation', { name: 'Workspace navigation' })
+    .getByRole('link', { name: 'Settings', exact: true })
+    .click()
   await page.getByRole('heading', { name: 'General settings' }).waitFor()
-  for (const [category, heading] of [['Integrations', 'WhatsApp'], ['Automation', /Workforce automation/i], ['Attendance', /Mobile Attendance/i], ['Owner Access', /Owner WhatsApp commands/i], ['Reports', /Daily business reports/i]]) {
+  for (const [category, heading] of [
+    ['Integrations', 'WhatsApp'],
+    ['Automation', /Workforce automation/i],
+    ['Attendance', /Mobile Attendance/i],
+    ['Owner Access', /Owner WhatsApp commands/i],
+    ['Reports', /Daily business reports/i],
+  ]) {
     await page.locator('.dp-tabs').getByRole('link', { name: category, exact: true }).click()
     await page.getByRole('heading', { name: heading }).waitFor()
   }
   await page.locator('.dp-tabs').getByRole('link', { name: 'Attendance', exact: true }).click()
   await page.getByRole('button', { name: 'Sync Attendance' }).click()
-  await page.locator('#attendance').getByText(/^(Workers can check in and check out via WhatsApp location links|Mobile attendance links are currently unavailable)\.$/).waitFor()
+  await page
+    .locator('#attendance')
+    .getByText(
+      /^(Workers can check in and check out via WhatsApp location links|Mobile attendance links are currently unavailable)\.$/,
+    )
+    .waitFor()
   if (capture) await page.screenshot({ path: 'test-results/settings.png' })
   await page.goto(origin + '/app/reports')
   await page.getByRole('heading', { name: 'Daily Business Report', exact: true }).waitFor()
@@ -385,8 +522,8 @@ try {
   const pdfBuffer = await samplePDF({ ...sampleRow(0), number: 'E2E-PDF-1', total: '4000' })
   const csvBuffer = Buffer.from(
     'invoice_number,buyer_name,buyer_email,invoice_date,due_date,total_amount,paid_amount\n' +
-    'E2E-CSV-1,Fixed Buyer,,2026-01-04,2026-01-18,3000,0\n' +
-    ',Missing Number Co,miss@example.invalid,2026-01-04,2026-01-18,1200,0\n',
+      'E2E-CSV-1,Fixed Buyer,,2026-01-04,2026-01-18,3000,0\n' +
+      ',Missing Number Co,miss@example.invalid,2026-01-04,2026-01-18,1200,0\n',
   )
   const invoiceUpload = page.getByRole('dialog', {
     name: 'Upload invoices',
@@ -421,7 +558,9 @@ try {
   await page.getByText('E2E-CSV-1').waitFor()
   await page.getByText('E2E-PDF-1').waitFor()
   await page.getByRole('link', { name: 'Overview', exact: true }).click()
-  await page.locator('.dp-kpis').getByText('₹13,000', { exact: true }).waitFor()
+  const outstandingKpi = page.locator('.dp-kpis').getByText('₹13,000', { exact: true })
+  await waitForCount(outstandingKpi, 1, 'the ₹13,000 outstanding KPI')
+  await outstandingKpi.waitFor()
   await page.setViewportSize({ width: 390, height: 844 })
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
 
@@ -431,7 +570,13 @@ try {
   await page.getByRole('link', { name: 'E2E-PDF-1', exact: true }).click()
   await page.getByRole('tab', { name: /Payments/ }).click()
   await page.getByText('Online payment collection').waitFor()
-  await page.getByRole('main').getByText('Payment gateway not connected for this workspace.', { exact: true }).waitFor()
+  const collectionCard = page.locator('section.card').filter({
+    has: page.getByRole('heading', { name: 'Online payment collection', exact: true }),
+  })
+  assert.equal(await collectionCard.count(), 1, 'invoice payment collection card is unique')
+  await collectionCard
+    .getByText('Payment gateway not connected for this workspace.', { exact: true })
+    .waitFor()
   await page.getByRole('tab', { name: /Recovery/ }).click()
   await page.getByText('Recovery audit & AI activity').waitFor()
   await page.getByRole('tab', { name: /Documents/ }).click()
@@ -467,7 +612,9 @@ try {
   await page.getByRole('dialog').getByRole('button', { name: 'Delete all' }).click()
   await page.getByText('Your workspace is empty. Add your first invoice to get started.').waitFor()
   await page.getByRole('link', { name: 'Overview', exact: true }).click()
-  await page.locator('.dp-kpis').getByText('₹0', { exact: true }).waitFor()
+  const zeroOutstandingKpi = page.locator('.dp-kpis').getByText('₹0', { exact: true })
+  await waitForCount(zeroOutstandingKpi, 1, 'the ₹0 outstanding KPI')
+  await zeroOutstandingKpi.waitFor()
   await page.getByText(/Verified live collections/).waitFor()
   await visit('Settings')
   await visit('Automation')
@@ -475,11 +622,15 @@ try {
   await visit('Integrations')
   await page.getByRole('heading', { name: 'Gemini AI', exact: true }).waitFor()
   await page.getByRole('heading', { name: 'Razorpay Payments', exact: true }).waitFor()
-  await page.getByRole('main').getByText('Payment gateway not connected', { exact: true }).waitFor()
+  const razorpayCard = page.locator('.dp-service-card').filter({
+    has: page.getByRole('heading', { name: 'Razorpay Payments', exact: true }),
+  })
+  assert.equal(await razorpayCard.count(), 1, 'Razorpay integration card is unique')
+  await razorpayCard.getByText('Payment gateway not connected', { exact: true }).waitFor()
   if (capture) await page.screenshot({ path: 'test-results/settings-ai-autopilot.png' })
   await page.goto(
     origin +
-    '/payment/status?razorpay_payment_id=pay_invalid&razorpay_payment_link_id=plink_invalid&razorpay_payment_link_status=paid&razorpay_signature=bad',
+      '/payment/status?razorpay_payment_id=pay_invalid&razorpay_payment_link_id=plink_invalid&razorpay_payment_link_status=paid&razorpay_signature=bad',
   )
   await page.getByRole('heading', { name: 'Payment verification incomplete' }).waitFor()
   await page.getByText(/Automatic Razorpay API verification is active/).waitFor()
@@ -502,9 +653,10 @@ try {
       "INSERT INTO users(name,email,password_hash) VALUES('Receipt QA',?,'$2a$10$12345678901234567890123456789012345678901234567890123')",
       [publicUserEmail],
     )
-    const bRes = await query("INSERT INTO businesses(user_id,name,demo) VALUES(?,'Receipt Biz QA',0)", [
-      uRes.insertId,
-    ])
+    const bRes = await query(
+      "INSERT INTO businesses(user_id,name,demo) VALUES(?,'Receipt Biz QA',0)",
+      [uRes.insertId],
+    )
     const pubB = bRes.insertId
     await query('INSERT INTO business_settings(business_id) VALUES(?)', [pubB])
     await query('INSERT INTO payment_settings(business_id) VALUES(?)', [pubB])
@@ -581,31 +733,58 @@ try {
       `${origin}/payment/status?razorpay_payment_id=${payId}&razorpay_payment_link_id=${plinkId}&razorpay_payment_link_reference_id=${refId}&razorpay_payment_link_status=paid&razorpay_signature=${sig}`,
     )
     await pubPage.getByRole('heading', { name: 'Verification pending' }).waitFor()
-    await pubPage.locator('p').filter({ hasText: /Please do not pay again/ }).waitFor()
+    await pubPage
+      .locator('p')
+      .filter({ hasText: /Please do not pay again/ })
+      .waitFor()
 
     // Flip remote payment to captured and let the UI auto-poll to verified without reloading
     publicPayState = 'captured'
-    await pubPage.getByRole('heading', { name: 'Razorpay test payment verified' }).waitFor({ timeout: 10000 })
-    await pubPage.getByText(/Razorpay Test Mode transaction — no real money was debited or collected/).waitFor()
+    await pubPage
+      .getByRole('heading', { name: 'Razorpay test payment verified' })
+      .waitFor({ timeout: 10000 })
+    await pubPage
+      .getByText(/Razorpay Test Mode transaction — no real money was debited or collected/)
+      .waitFor()
     await pubPage.getByText(payId).waitFor()
     await pubPage.getByText('₹15,000').waitFor()
     await pubPage.close()
   } finally {
     setRazorpayClientFactory(null)
     Object.assign(env, prevRzpEnv)
-    await query('DELETE FROM users WHERE email=?', [publicUserEmail]).catch(() => { })
+    await query('DELETE FROM users WHERE email=?', [publicUserEmail]).catch(() => {})
   }
 
   assert.deepEqual(errors, [])
   console.log(
     'Browser PASS: six-worker Excel import, editing, manual worker, campaign, payroll, assistant, mobile Workforce, landing, signup, manual invoice, partial payment, evidence download, settings, mobile layout, Razorpay gateway UI, and universal multi-file upload.',
   )
+} catch (error) {
+  try {
+    const url = diagnosticPage?.url() || '(no page URL available)'
+    console.error(`Browser regression failed at ${url}:\n${error?.stack || error}`)
+    await mkdir('test-results', { recursive: true })
+    if (diagnosticPage && !diagnosticPage.isClosed()) {
+      await diagnosticPage.screenshot({ path: 'test-results/browser-failure.png', fullPage: true })
+    }
+    for (const [index, context] of diagnosticContexts.entries()) {
+      try {
+        await context.tracing.stop({ path: `test-results/browser-failure-${index + 1}.zip` })
+      } catch (traceError) {
+        console.error(`Trace ${index + 1} was unavailable: ${traceError?.message || traceError}`)
+      }
+    }
+  } catch (diagnosticError) {
+    console.error(
+      `Browser failure diagnostics could not be fully captured: ${diagnosticError?.message || diagnosticError}`,
+    )
+  }
+  throw error
 } finally {
-  await demoPeerContext?.close().catch(() => { })
-  await demoContext?.close().catch(() => { })
-  await browser?.close()
-  await new Promise((ok) => server.close(ok))
-  if (signupEmail) await query('DELETE FROM users WHERE email=?', [signupEmail])
-  await pool.end()
+  await demoPeerContext?.close().catch(() => {})
+  await demoContext?.close().catch(() => {})
+  await browser?.close().catch(() => {})
+  await new Promise((ok) => server.close(() => ok()))
+  if (signupEmail) await query('DELETE FROM users WHERE email=?', [signupEmail]).catch(() => {})
+  await pool.end().catch(() => {})
 }
-
