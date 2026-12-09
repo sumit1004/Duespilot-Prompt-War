@@ -233,10 +233,10 @@ export function Overview() {
 }
 
 export function RecoveryPage() {
-  const { notify } = useApp(),
+  const { notify,user } = useApp(),
     { data: sum, error, refresh } = useData('/dashboard/summary', true),
     { data: invs, refresh: refreshInvs } = useData('/invoices', true),
-    [busy, setBusy] = useState(false)
+    [busy, setBusy] = useState(false),[calendarBusy,setCalendarBusy]=useState(null),[recoveryDocUrl,setRecoveryDocUrl]=useState('')
   if (!sum) return <Load error={error} refresh={refresh} />
   const s = sum.settings || {}
   const pendingDrafts = sum.pendingApprovals || []
@@ -269,6 +269,12 @@ export function RecoveryPage() {
       setBusy(false)
     }
   }
+  async function addCommitmentToCalendar(commitment){
+    setCalendarBusy(commitment.id)
+    try{const date=String(commitment.promised_on).slice(0,10);const result=await api('/google-workspace/calendar/events','POST',{eventKey:'commitment:'+commitment.id,title:'Payment follow-up — '+commitment.buyer,start:date+'T09:00:00',end:date+'T09:30:00',timezone:user?.timezone||'Asia/Kolkata',description:`Review payment commitment of ${commitment.amount} for invoice ${commitment.invoice_id}.`});notify(result.updated?'Calendar follow-up updated.':'Calendar follow-up added.')}
+    catch(error){notify(error.message,true)}finally{setCalendarBusy(null)}
+  }
+  async function exportRecoveryDoc(){try{const text=['DuesPilot Recovery Review','',`Outstanding recoverable: INR ${sum.totals?.outstanding||'0'}`,`Overdue balance: INR ${sum.totals?.overdue||'0'}`,`Pending draft approvals: ${pendingDrafts.length}`,'','Prioritized invoices',...queue.slice(0,200).map(invoice=>`${invoice.number} · ${invoice.buyer} · Outstanding INR ${invoice.outstanding} · Due ${invoice.due} · ${invoice.recovery}`),'','Pending approvals',...pendingDrafts.slice(0,100).map(draft=>`${draft.number} · ${draft.buyer} · ${draft.kind} · ${draft.state}`)].join('\n');const result=await api('/google-workspace/docs','POST',{title:'DuesPilot Recovery Review',text});setRecoveryDocUrl(result.url);notify('Recovery review exported to Google Docs.')}catch(error){notify(error.message,true)}}
 
   return (
     <>
@@ -278,6 +284,7 @@ export function RecoveryPage() {
         action={
           <div className="buttons">
             <Badge>{s.recovery_mode === 'automatic' ? 'Automatic recovery' : 'Manual approval'}</Badge>
+            <Button onClick={exportRecoveryDoc}>Export to Google Docs</Button>
             <Button kind="primary" disabled={busy || !s.active} onClick={runRecoveryAgent}>
               <Play size={15} /> Run AI recovery
             </Button>
@@ -305,6 +312,7 @@ export function RecoveryPage() {
           <strong>{(sum.commitments || []).length}</strong>
         </div>
       </div>
+      {recoveryDocUrl&&<p><a className="textlink" href={recoveryDocUrl} target="_blank" rel="noreferrer">Open recovery review in Google Docs</a></p>}
 
       <section className="card">
         <div className="split">
@@ -345,7 +353,7 @@ export function RecoveryPage() {
       </section>
 
 <div className="dp-columns">
-<section className="card"><h2>Active commitments</h2>{sum.commitments?.length?sum.commitments.map(c=><div className="listrow" key={c.id}><InvoiceLink id={c.invoice_id}>{c.buyer}</InvoiceLink><span>{day(c.promised_on)} · {inr(c.amount)}</span></div>):<Empty>No active commitments.</Empty>}</section>
+<section className="card"><h2>Active commitments</h2>{sum.commitments?.length?sum.commitments.map(c=><div className="listrow" key={c.id}><InvoiceLink id={c.invoice_id}>{c.buyer}</InvoiceLink><span>{day(c.promised_on)} · {inr(c.amount)}</span><Button disabled={calendarBusy!==null} onClick={()=>addCommitmentToCalendar(c)}>{calendarBusy===c.id?'Adding…':'Add to Calendar'}</Button></div>):<Empty>No active commitments.</Empty>}</section>
 <section className="card"><div className="split"><h2>Disputes and escalations</h2><Link className="textlink" to="/app/settings/automation">Recovery settings</Link></div>{queue.some(i=>i.disputed||i.clarify||i.payment_review||i.missed)?queue.filter(i=>i.disputed||i.clarify||i.payment_review||i.missed).map(i=><div className="listrow" key={i.id}><InvoiceLink id={i.id}>{i.number} · {i.buyer}</InvoiceLink><Badge>{i.disputed?'Dispute':i.missed?'Missed promise':i.payment_review?'Payment review':'Clarification'}</Badge></div>):<Empty>No flagged invoices in the queue.</Empty>}</section></div>
       <section className="card tablecard">
         <h2 style={{ padding: '16px 16px 0' }}>Prioritized recovery queue ({queue.length})</h2>

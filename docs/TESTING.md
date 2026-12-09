@@ -13,3 +13,15 @@ The final dependency check reports zero vulnerabilities from both `npm audit` an
 For the interactive evaluator path, use [docs/DEMO.md](DEMO.md). Demo sessions are created only through the server-side `/api/demo/enter` route, receive a fresh `businesses.demo=1` workspace, and are limited to read-only navigation plus explicitly simulated recovery actions. Demo verification must use the isolated QA schema; it must never target the owner’s schema or provider credentials.
 
 `npm run benchmark` measures exact money and date helpers plus 100 loopback `/health/live` requests through the Express application and prints median and p95 milliseconds. It does not contact MySQL or external providers. `npm run lint:all` is the application-wide scan, while `npm run lint` is the fast maintained-harness gate.
+
+## Current checkout verification — 2026-12-09
+
+The most recent local run passed `npm test` (54 tests, zero failures), `npm run lint:all`, `npm run format:check`, `npm run build`, and `git diff --check`. The build transformed 2,239 modules and reports a 512.57 kB largest-chunk warning.
+
+An offline coverage run across `backend/**/*.js` passed its 54 unit tests and measured 23.89% lines, 63.78% branches, and 29.98% functions. This is not the complete DB-backed coverage result and remains below the requested coverage targets.
+
+The local benchmark on Node.js 24.15.0 measured 100,000 money/date helper iterations at median 0.1962 ms and p95 3.7069 ms; 100 loopback `/health/live` requests measured median 0.7597 ms and p95 2.2915 ms, with zero errors. Treat this as a local microbenchmark, not a production load result.
+
+Current `npm audit` and `npm audit --omit=dev` attempts failed because DNS could not resolve `registry.npmjs.org`; no vulnerability count is claimed. Database-backed commands remain blocked by MySQL timeout at `127.0.0.1:3306`. The updated GitHub Actions job provisions isolated MySQL and Chromium, but it has not run until the owner authorizes a push.
+
+A separate Playwright check served the freshly built application through Express with only anonymous auth-profile/config responses fixture-stubbed. Landing and signup navigation passed, the mobile menu exposed login/demo/workspace actions, and axe found zero violations or incomplete checks. The landing page had zero horizontal overflow at 320, 375, 390, 414, 768, 1024, 1280 and 1920 px and produced no browser page errors. This does not cover authenticated routes or prove the Demo workflow.

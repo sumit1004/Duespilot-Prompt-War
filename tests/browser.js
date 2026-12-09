@@ -42,7 +42,7 @@ try {
   const capture = process.env.CAPTURE_TEST_IMAGES === 'true'
   if (capture) await mkdir('test-results', { recursive: true })
   await page.goto(origin)
-  await page.getByRole('heading', { name: /Stop chasing payments/ }).waitFor()
+  await page.getByRole('heading', { name: /Less chasing/ }).waitFor()
   if (capture) await page.screenshot({ path: 'test-results/landing.png' })
 
   // Focused Demo Mode journey: entry, isolated peer, workflow, Copilot, reports, reset and exit.
@@ -137,7 +137,7 @@ try {
   const protectedAfterExit = await demoPage.request.get(origin + '/api/invoices')
   assert.ok([401, 403].includes(protectedAfterExit.status()), `Demo records remained accessible after exit: HTTP ${protectedAfterExit.status()}`)
   try {
-    await demoPage.getByRole('heading', { name: /Stop chasing payments/ }).waitFor()
+    await demoPage.getByRole('heading', { name: /Less chasing/ }).waitFor()
   } catch (error) {
     const visible = await demoPage.locator('[role="alert"], .notice.bad').allTextContents()
     throw new Error(`Demo exit navigation failed: HTTP ${exit.status()} URL=${demoPage.url()} visible=${visible.join(' | ').slice(0, 300)}; ${error.message}`, { cause: error })
@@ -157,13 +157,13 @@ try {
   assert.equal(peerExitBody.ok, true)
   await peerExitNavigation
   await demoPeerPage.waitForLoadState('domcontentloaded')
-  await demoPeerPage.getByRole('heading', { name: /Stop chasing payments/ }).waitFor()
+  await demoPeerPage.getByRole('heading', { name: /Less chasing/ }).waitFor()
   await demoPeerContext.close()
   demoPeerContext = null
   await demoContext.close()
   demoContext = null
 
-  await page.getByRole('link', { name: 'Get Started Free', exact: true }).first().click()
+  await page.getByRole('link', { name: 'Create Workspace', exact: true }).first().click()
   signupEmail = randomUUID() + '@example.invalid'
   await page.getByLabel('Full name').fill('Browser Owner')
   await page.getByLabel('Business name').fill('Browser Business')

@@ -3,12 +3,35 @@ import assert from 'node:assert/strict'
 import * as XLSX from 'xlsx'
 import {
   detectFileFormat,
+  extractPdfRecords,
   evaluateBatchRecords,
   extractCsvRecords,
   extractExcelRecords,
   normalizeAmountValue,
   normalizeDateValue,
 } from '../backend/ingest.js'
+
+test('invoice image scanning validates supported image signatures and falls back to manual review without Gemini', async () => {
+  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xdb, 0x00])
+  const png = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0x00])
+  const webp = Buffer.from('RIFF0000WEBPVP8 ')
+  assert.equal(detectFileFormat(jpeg, 'photo.jpg'), 'JPEG')
+  assert.equal(detectFileFormat(png, 'photo.png'), 'PNG')
+  assert.equal(detectFileFormat(webp, 'photo.webp'), 'WEBP')
+  assert.throws(() => detectFileFormat(jpeg, 'photo.png'), /does not match/i)
+  assert.throws(() => detectFileFormat(Buffer.from('plain text'), 'photo.webp'), /does not match/i)
+  const previous = process.env.GEMINI_API_KEY
+  try {
+    delete process.env.GEMINI_API_KEY
+    const result = await extractPdfRecords(jpeg, 'photo.jpg', 'image-file', null, 'JPEG')
+    assert.equal(result.records.length, 1)
+    assert.equal(result.records[0].total, '')
+    assert.match(result.records[0].parseWarnings.join(' '), /image scanning is unavailable/i)
+  } finally {
+    if (previous === undefined) delete process.env.GEMINI_API_KEY
+    else process.env.GEMINI_API_KEY = previous
+  }
+})
 
 function makeWorkbookBuffer(sheets, bookType = 'xlsx', { date1904 = false } = {}) {
   const wb = XLSX.utils.book_new()

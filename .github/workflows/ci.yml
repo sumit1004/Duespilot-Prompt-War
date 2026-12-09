@@ -3,21 +3,123 @@ name: quality
 on:
   push:
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
+  pull-requests: read
+
+concurrency:
+  group: quality-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   checks:
     runs-on: ubuntu-latest
+    timeout-minutes: 35
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: ci-root-password
+          MYSQL_DATABASE: duespilot_ci_qa
+          MYSQL_USER: duespilot_ci
+          MYSQL_PASSWORD: ci-test-password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -u root -pci-root-password"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    env:
+      NODE_ENV: test
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_NAME: duespilot_ci_qa
+      DB_USER: duespilot_ci
+      DB_PASSWORD: ci-test-password
+      SESSION_SECRET: ci-only-session-secret-not-used-outside-tests
+      COOKIE_SECURE: 'false'
+      LIVE_EMAIL_ENABLED: 'false'
+      GEMINI_API_KEY: ''
+      RAZORPAY_ENABLED: 'false'
+      WORKFORCE_WA_TOKEN: ''
+      WORKFORCE_WA_APP_SECRET: ''
+      WORKFORCE_WA_VERIFY_TOKEN: ''
+      GOOGLE_CLIENT_ID: ''
+      GOOGLE_CLIENT_SECRET: ''
+      GOOGLE_TOKEN_ENCRYPTION_KEY: ''
+      FIREBASE_PROJECT_ID: ''
+
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22.13.1
           cache: npm
-      - run: npm ci
-      - run: npm test
-      - run: npm run lint
-      - run: npm run format:check
-      - run: npm run build
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Scan repository history for secrets
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: 'false'
+
+      - name: Run offline unit tests
+        run: |
+          mkdir -p artifacts
+          npm test 2>&1 | tee artifacts/unit-tests.txt
+
+      - name: Run application-wide lint
+        run: npm run lint:all
+
+      - name: Check formatting
+        run: npm run format:check
+
+      - name: Audit all dependencies
+        run: npm audit
+
+      - name: Audit production dependencies
+        run: npm audit --omit=dev
+
+      - name: Build production frontend
+        run: npm run build
+
+      - name: Scan generated frontend assets for private markers
+        run: npm run check:frontend-secrets
+
+      - name: Initialize isolated QA database
+        run: npm run db:qa
+
+      - name: Run serial integration tests
+        run: npm run test:integration 2>&1 | tee artifacts/integration-tests.txt
+
+      - name: Run backend coverage suite
+        run: npm run test:coverage 2>&1 | tee artifacts/coverage-report.txt
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run browser regression
+        run: npm run test:browser 2>&1 | tee artifacts/browser-tests.txt
+
+      - name: Run accessibility and responsive checks
+        run: npm run test:accessibility 2>&1 | tee artifacts/accessibility-tests.txt
+
+      - name: Run deterministic benchmark
+        run: npm run benchmark 2>&1 | tee artifacts/benchmark.jsonl
+
+      - name: Upload test and measurement reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: quality-reports-${{ github.run_id }}
+          path: artifacts/
+          if-no-files-found: warn
+          retention-days: 7

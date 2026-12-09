@@ -1,8 +1,8 @@
 import {friendly,workspaceDay,stamp,inr,day,localStamp} from './common'
 import React, { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Bot, RotateCcw, Send } from 'lucide-react'
-import { api, useData, Load, Button, Field, Notice, PageHead, Badge, Empty } from './common'
+import { Bot, RotateCcw, Send, Mic, Square } from 'lucide-react'
+import { api, useData, useApp, Load, Button, Field, Notice, PageHead, Badge, Empty } from './common'
 const endpoint = '/operations'
 function Form({ children, label, submit, onResult }) {
   const [busy, set] = useState(false),
@@ -36,10 +36,11 @@ function Form({ children, label, submit, onResult }) {
 }
 export function OperationsTab({ tab, workers }) {
   const { data: d, error, refresh } = useData(endpoint, true),
+    { notify } = useApp(),
     [search, find] = useState(''),
     [status, filter] = useState(''),
     [worker, select] = useState(()=>new URLSearchParams(location.search).get('worker')||''),
-    [period, setPeriod] = useState(''),
+    [period, setPeriod] = useState(''),[calendarBusy,setCalendarBusy]=useState(null),
     [requestKey, setKey] = useState(() => crypto.randomUUID())
   if (!d) return <Load error={error} refresh={refresh} />
   const save = async (p, v) => {
@@ -47,6 +48,7 @@ export function OperationsTab({ tab, workers }) {
     await refresh()
     return r
   }
+  async function addTaskToCalendar(task){setCalendarBusy(task.id);try{const start=String(task.deadline).slice(0,16);const [date,time]=start.split('T');const end=new Date(Date.parse(start+'Z')+30*60000).toISOString().slice(0,19);const result=await api('/google-workspace/calendar/events','POST',{eventKey:'task:'+task.id,title:'Task deadline — '+task.title,start:date+'T'+time+':00',end:end,timezone:d.timezone||'Asia/Kolkata',description:`Assigned to ${task.name}. Task TASK-${task.id}.`});notify(result.updated?'Task Calendar event updated.':'Task deadline added to Calendar.')}catch(error){notify(error.message,true)}finally{setCalendarBusy(null)}}
   if (tab === 'attendance')
     return (
       <>
@@ -260,6 +262,7 @@ export function OperationsTab({ tab, workers }) {
               <p>
                 {t.priority} · Due {localStamp(t.deadline)} · {t.progress}%
               </p>
+              <Button disabled={calendarBusy!==null} onClick={()=>addTaskToCalendar(t)}>{calendarBusy===t.id?'Adding…':'Add deadline to Calendar'}</Button>
               {[
                 ['original', t.attachment_id],
                 ['submission', t.submission_id],
@@ -459,7 +462,7 @@ export function Business({section}){
 function Insights({section}){
  const tab=section==='impact'?'Impact':SECTION_TABS[section],
  {data:d,error,refresh}=useData(endpoint,true),
-    [reportFeedback, setReportFeedback] = useState('')
+    [reportFeedback, setReportFeedback] = useState(''),[googleLinks,setGoogleLinks]=useState({})
   if (!d) return <Load error={error} refresh={refresh} />
   const save = async (p, v) => {
       const r = await api(endpoint + p, 'POST', v)
@@ -467,6 +470,25 @@ function Insights({section}){
       return r
     },
     c = d.cash
+  async function googleReport(kind){
+    try{
+      const rows=Object.entries(d.cash||{}).filter(([,value])=>['string','number','boolean'].includes(typeof value)||value===null).map(([label,value])=>[label,value])
+      if(kind==='sheets'){
+        const result=await api('/google-workspace/sheets/export','POST',{title:'DuesPilot Daily Business Report',headers:['Metric','Value'],rows})
+        setGoogleLinks(prev=>({...prev,sheets:result.url}));setReportFeedback('Google Sheets report created and confirmed by Google.')
+      }else if(kind==='docs'){
+        const text=['DuesPilot Daily Business Report','',...rows.map(([label,value])=>`${label}: ${value??'—'}`),'','Recovery priorities',...(d.cash?.priorities||[]).map(row=>`${row.number||'Invoice'} · ${row.buyer} · Outstanding INR ${row.outstanding} · Due ${row.due}`)].join('\n')
+        const result=await api('/google-workspace/docs','POST',{title:'DuesPilot Daily Business Report',text})
+        setGoogleLinks(prev=>({...prev,docs:result.url}));setReportFeedback('Google Docs report created and confirmed by Google.')
+      }else{
+        const response=await fetch('/api/operations/report.pdf',{credentials:'same-origin'})
+        if(!response.ok)throw Error('The report PDF could not be generated.')
+        const bytes=new Uint8Array(await response.arrayBuffer())
+        const form=new FormData();form.append('name','DuesPilot Daily Business Report.pdf');form.append('file',new Blob([bytes],{type:'application/pdf'}),'DuesPilot Daily Business Report.pdf');const result=await api('/google-workspace/drive/files','POST',form)
+        setGoogleLinks(prev=>({...prev,drive:result.webViewLink}));setReportFeedback('Report saved to your Google Drive.')
+      }
+    }catch(error){setReportFeedback(error.message)}
+  }
 
 return <><PageHead title={tab==='Cash flow'?'Cash Flow':tab}/><Notice bad>{error}</Notice>      {tab === 'Cash flow' && (
         <section className="card">
@@ -562,6 +584,9 @@ return <><PageHead title={tab==='Cash flow'?'Cash Flow':tab}/><Notice bad>{error
                 <a className="btn" href="/api/operations/report.pdf">
                   Download PDF
                 </a>
+                <Button onClick={()=>googleReport('sheets')}>Export to Sheets</Button>
+                <Button onClick={()=>googleReport('drive')}>Save to Drive</Button>
+                <Button onClick={()=>googleReport('docs')}>Export to Docs</Button>
                 <Button
                   onClick={async () => {
                     const r = await save('/report', { key: crypto.randomUUID(), channel: 'email' })
@@ -581,6 +606,7 @@ return <><PageHead title={tab==='Cash flow'?'Cash Flow':tab}/><Notice bad>{error
               </div>
             </div>
             <Notice>{reportFeedback}</Notice>
+            <div className="buttons">{googleLinks.sheets&&<a className="textlink" href={googleLinks.sheets} target="_blank" rel="noreferrer">Open Google Sheet</a>}{googleLinks.drive&&<a className="textlink" href={googleLinks.drive} target="_blank" rel="noreferrer">Open Drive report</a>}{googleLinks.docs&&<a className="textlink" href={googleLinks.docs} target="_blank" rel="noreferrer">Open Google Doc</a>}</div>
             <Link className="textlink" to="/app/settings/reports">Delivery schedule</Link><Report data={d}/>
             <h3>Report delivery history</h3>
             {d.reportsHistory?.length ? (
@@ -654,7 +680,30 @@ function Copilot() {
   const [draft, set] = useState(() => new URLSearchParams(location.search).get('q') || ''),
     [history, update] = useState([]),
     [busy, wait] = useState(false),
-    busyRef = useRef(false)
+    busyRef = useRef(false),recorderRef=useRef(null),streamRef=useRef(null),chunksRef=useRef([]),startedRef=useRef(0),timerRef=useRef(null),
+    [recording,setRecording]=useState(false),[transcribing,setTranscribing]=useState(false),[voiceNotice,setVoiceNotice]=useState('')
+
+  useEffect(()=>()=>{clearTimeout(timerRef.current);recorderRef.current?.stop?.();streamRef.current?.getTracks().forEach(track=>track.stop())},[])
+  async function startVoice(){
+    setVoiceNotice('')
+    try{
+      if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)throw Error('Voice recording is not supported in this browser. You can type your instruction instead.')
+      const stream=await navigator.mediaDevices.getUserMedia({audio:true});streamRef.current=stream
+      const mime=['audio/webm;codecs=opus','audio/webm','audio/mp4'].find(type=>MediaRecorder.isTypeSupported(type))
+      const recorder=new MediaRecorder(stream,mime?{mimeType:mime}:undefined);recorderRef.current=recorder;chunksRef.current=[];startedRef.current=Date.now()
+      recorder.ondataavailable=e=>{if(e.data.size)chunksRef.current.push(e.data)}
+      recorder.onstop=async()=>{
+        clearTimeout(timerRef.current);stream.getTracks().forEach(track=>track.stop());streamRef.current=null;setRecording(false)
+        const durationSeconds=Math.max(1,Math.ceil((Date.now()-startedRef.current)/1000)),blob=new Blob(chunksRef.current,{type:recorder.mimeType||'audio/webm'});chunksRef.current=[]
+        if(!blob.size)return
+        setTranscribing(true)
+        try{const form=new FormData();form.append('audio',blob,'copilot-voice.'+(blob.type.includes('mp4')?'mp4':blob.type.includes('ogg')?'ogg':'webm'));form.append('durationSeconds',String(durationSeconds));const result=await api('/operations/copilot/transcribe','POST',form);set(result.transcript);setVoiceNotice('Transcript ready. Review or edit it, then send it to Copilot.')}
+        catch(error){setVoiceNotice(error.message)}finally{setTranscribing(false)}
+      }
+      recorder.start(250);setRecording(true);timerRef.current=setTimeout(()=>recorder.state==='recording'&&recorder.stop(),60000)
+    }catch(error){streamRef.current?.getTracks().forEach(track=>track.stop());streamRef.current=null;setVoiceNotice(error.name==='NotAllowedError'?'Microphone permission was denied. Allow microphone access or type your instruction.':error.message)}
+  }
+  function stopVoice(){if(recorderRef.current?.state==='recording')recorderRef.current.stop()}
 
   async function submitInstruction(rawText, id = crypto.randomUUID(), clearDraft = false) {
     const text = String(rawText || '').trim()
@@ -780,6 +829,11 @@ function Copilot() {
             submitInstruction(draft, undefined, true)
           }}
         >
+          <div className="copilot-voice-controls">
+            <button type="button" className="btn" aria-label={recording?'Stop voice recording':'Start voice recording'} disabled={busy||transcribing} onClick={recording?stopVoice:startVoice}>{recording?<Square size={15}/>:<Mic size={16}/>} {recording?'Stop recording':'Speak'}</button>
+            {recording&&<span role="status">Recording · stops after 60 seconds</span>}{transcribing&&<span role="status">Transcribing with Gemini…</span>}
+          </div>
+          {voiceNotice&&<p className="voice-notice" role="status">{voiceNotice}</p>}
           <textarea
             aria-label="Message AI Copilot"
             placeholder="Ask about invoices, attendance, salaries, tasks, or reports…"

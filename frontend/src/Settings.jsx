@@ -22,6 +22,7 @@ import {
 } from 'lucide-react'
 import { PageHead, useData, Load, api, Field, Button, Notice, Badge, useApp, Modal, stamp } from './common'
 import './workforce.css'
+import { beginGooglePopup,getGoogleIdToken,prepareGoogleAuth } from './firebaseClient'
 
 export function Settings({category}) {
   const { data: s, error, refresh } = useData('/settings', true),
@@ -40,6 +41,8 @@ export function Settings({category}) {
     [opsNotice, setOpsNotice] = useState(''),
     [err, setErr] = useState(''),
     [busy, wait] = useState(false)
+  const [googleIdentity,setGoogleIdentity]=useState(null),[googleBusy,setGoogleBusy]=useState(false),[googleAuthReady,setGoogleAuthReady]=useState(false),[googleAuthError,setGoogleAuthError]=useState('')
+  useEffect(()=>{if(category==='account'&&!user?.demo){api('/auth/google/identity').then(setGoogleIdentity).catch(()=>setGoogleIdentity({linked:false,error:true}));api('/auth/google/config').then(async status=>{if(!status.configured)throw Error('Firebase Google sign-in setup is required.');await prepareGoogleAuth(status.config);setGoogleAuthReady(true)}).catch(e=>setGoogleAuthError(e.message))}},[category,user?.demo])
   const dirty=React.useRef(new Set())
   useEffect(()=>{
    function change(e){if(e.target.form?.closest('.dp-settings'))dirty.current.add(e.target.form)}
@@ -56,7 +59,7 @@ export function Settings({category}) {
         <PageHead title="Integrations" />
         <section className="card">
           <h2>External integrations are disabled in Demo Mode.</h2>
-          <p>Gmail, WhatsApp, Gemini and Razorpay are not connected here. All messages, payments and attendance shown in this workspace are synthetic sample records.</p>
+          <p>Google Workspace, Gmail, Maps, WhatsApp, Gemini and Razorpay are not connected here. All messages, payments and attendance shown in this workspace are synthetic sample records; Demo Mode never accesses real provider accounts.</p>
         </section>
       </div>
     )
@@ -100,6 +103,7 @@ export function Settings({category}) {
       wait(false)
     }
   }
+  async function setGooglePassword(e){e.preventDefault();const el=e.currentTarget;wait(true);setErr('');try{const password=new FormData(el).get('password');await api('/auth/set-password','POST',{password});setGoogleIdentity(prev=>({...prev,hasPassword:true}));el.reset();notify('Password added to this account.')}catch(ex){setErr(ex.message)}finally{wait(false)}}
   return (
     <>
 <div className="dp-settings"><PageHead title={{general:'General settings',integrations:'Integrations',automation:'Automation',attendance:'Attendance settings',owner:'Owner access',reports:'Report settings',account:'Account'}[category]}/>      <Notice bad>{err}</Notice>
@@ -130,6 +134,9 @@ export function Settings({category}) {
       </form>
 {wf&&<form className="card" onSubmit={async e=>{e.preventDefault();try{await api('/workforce/settings','PATCH',{timezone:new FormData(e.currentTarget).get('timezone')});await refreshWf();notify('Timezone saved.')}catch(ex){setErr(ex.message)}}}><Field label="Workspace timezone" name="timezone" defaultValue={wf.settings.timezone} required/><button className="btn">Save timezone</button></form>}</>}
 {category==='integrations'&&<div className="dp-integrations-grid">
+      <GoogleWorkspaceCard demo={user?.demo} />
+      <GoogleMapsStatus />
+      <section className="card"><div className="split"><h2>Browser notifications</h2><Badge>FCM setup pending</Badge></div><p>Browser push registration and Firebase Cloud Messaging delivery are not enabled in this build. Existing in-app notifications remain available; no notification permission is requested.</p></section>
       <WhatsAppSettingsCard
         initialWa={wf?.whatsapp || s.whatsapp}
         refresh={refreshAll}
@@ -280,7 +287,7 @@ export function Settings({category}) {
         notify={notify}
       />
 </>}
-{['attendance','owner','reports'].includes(category)&&      <OperationsSettingsCards category={category}
+{['attendance','owner','reports'].includes(category)&&      <OperationsSettingsCards category={category} user={user}
         ops={ops}
         busy={opsBusy}
         setBusy={setOpsBusy}
@@ -289,7 +296,7 @@ export function Settings({category}) {
         refresh={refreshAll}
         notify={notify}
       />
-}{category==='account'&&<>      {!s.demo && (
+}{category==='account'&&<>{!s.demo&&<section className="card"><h2>Google account linking</h2><p>Link Google only after signing in to the DuesPilot account you want to use. Google login and Workspace data access are separate permissions.</p>{googleIdentity?.linked?<><p>Linked account: <strong>{googleIdentity.email}</strong></p><Button disabled={googleBusy} onClick={async()=>{setGoogleBusy(true);try{await api('/auth/google/link','DELETE',{});setGoogleIdentity({linked:false});notify('Google account unlinked.')}catch(e){setErr(e.message)}finally{setGoogleBusy(false)}}}>Unlink Google</Button></>:<Button disabled={googleBusy||googleIdentity===null||!googleAuthReady} onClick={async()=>{let popup;setGoogleBusy(true);try{popup=beginGooglePopup();const idToken=await getGoogleIdToken(popup);const r=await api('/auth/google/link','POST',{idToken});setGoogleIdentity({...r,hasPassword:googleIdentity?.hasPassword});notify('Google account linked.')}catch(e){setErr(e.message)}finally{setGoogleBusy(false)}}}>Continue with Google to link</Button>}{googleAuthError&&<Notice>{googleAuthError}</Notice>}{googleIdentity?.error&&<Notice bad>Could not load linked account status. Refresh this page.</Notice>}</section>}{!s.demo&&googleIdentity?.linked&&googleIdentity.hasPassword===false?<form className="card" onSubmit={setGooglePassword}><h2>Add an email and password sign-in option</h2><p>Your Google account remains linked. Adding a password gives you a second sign-in method.</p><Field label="New password" name="password" type="password" minLength={10} maxLength={64} pattern="(?=.*[A-Za-z])(?=.*[0-9]).{10,}" autoComplete="new-password" required/><button className="btn" disabled={busy}>Add password</button></form>:!s.demo&&(
         <form className="card" onSubmit={change}>
           <h2>Change password</h2>
           <div className="formgrid">
@@ -330,6 +337,20 @@ export function Settings({category}) {
       </div>
 </>}</div>    </>
   )
+}
+
+function GoogleMapsStatus(){const {data}=useData('/google-workspace/maps-status');return <section className="card"><div className="split"><h2><MapPin size={18}/> Google Maps</h2><Badge>{data?.configured?'Configured':'Setup required'}</Badge></div><p>{data?.configured?'The map appears in Attendance settings. Restrict this browser key to your application domains and the Maps Embed API.':'Set GOOGLE_MAPS_API_KEY and enable the Maps Embed API. Coordinate fields remain available without Maps.'}</p></section>}
+
+function OfficeMap({demo,lat,lng,submitted}){const {data}=useData(demo?null:'/google-workspace/maps-status');if(demo)return <section className="card"><h3>Office map preview</h3><p>Google Maps is unavailable in Demo Mode; sample attendance does not access real Google accounts.</p></section>;if(!data?.configured)return <section className="card"><h3>Office map preview</h3><p>Google Maps is not configured. Save latitude and longitude above; attendance continues to use the existing server-side distance checks.</p></section>;const office=Number.isFinite(Number(lat))&&Number.isFinite(Number(lng))?`${lat},${lng}`:'';const marker=Number.isFinite(Number(submitted?.submitted_lat))&&Number.isFinite(Number(submitted?.submitted_lng))?`${submitted.submitted_lat},${submitted.submitted_lng}`:'';const url=office&&marker?`https://www.google.com/maps/embed/v1/directions?key=${encodeURIComponent(data.key)}&origin=${encodeURIComponent(office)}&destination=${encodeURIComponent(marker)}&mode=driving`:office?`https://www.google.com/maps/embed/v1/place?key=${encodeURIComponent(data.key)}&q=${encodeURIComponent(office)}&zoom=15`:'';return <section className="card"><h3>Office and submitted attendance location</h3>{url?<iframe className="attendance-map" title={marker?'Office and submitted attendance location map':'Office location map'} loading="lazy" referrerPolicy="no-referrer-when-downgrade" src={url}/>:<p>Enter and save the office coordinates to preview the location.</p>}{submitted&&marker&&<p>Latest submission: {submitted.name} · {stamp(submitted.confirmed)} · {Math.round(submitted.distance_m)} m from office · accuracy ±{Math.round(submitted.accuracy_m)} m.</p>}<p>Location coordinates are stored with attendance until the workspace retention period expires; unconfirmed coordinates are cleared when the link expires. GPS accuracy varies by device and conditions. A map does not prove physical presence. Server-side distance, token expiry and WhatsApp confirmation checks remain in force.</p></section>}
+
+function GoogleWorkspaceCard({demo}) {
+  const {data,error:statusError,refresh}=useData(demo?null:'/google-workspace/status')
+  const [working,setWorking]=useState(''),[error,setError]=useState('')
+  const services=[['sheets','Google Sheets','Import and export business spreadsheets.'],['drive','Google Drive','Choose authorized files and save reports.'],['calendar','Google Calendar','Add approved reminders and follow-ups.'],['docs','Google Docs','Create editable reports in your Drive.']]
+  async function connect(service){setWorking(service);setError('');try{const r=await api('/google-workspace/connect','POST',{service});window.location.assign(r.authorizationUrl)}catch(e){setError(e.message);setWorking('')}}
+  async function disconnect(){setWorking('disconnect');setError('');try{await api('/google-workspace/disconnect','DELETE',{});await refresh()}catch(e){setError(e.message)}finally{setWorking('')}}
+  const oauthError=new URLSearchParams(location.search).get('message')
+  return <section className="card google-workspace-card"><div className="split"><div><h2>Connect Google Workspace</h2><p>Authorize access separately from Google sign-in. External connections are disabled in Demo Mode.</p></div><Badge>{demo?'Demo — unavailable':!data?'Checking':data.connected?'Connected':'Not connected'}</Badge></div>{error&&<Notice bad>{error}</Notice>}{oauthError&&<Notice bad>Google authorization did not complete: {oauthError}</Notice>}{statusError&&<Notice bad>{statusError}</Notice>}{demo?<p>Sample workflows do not access Google accounts.</p>:!data?<p>Loading Google authorization status…</p>:<>{!data.configured&&<Notice>Setup required: add Google OAuth client credentials, the callback URL and a 32-byte token encryption key. Follow the Google setup guide below.</Notice>}<div className="google-capability-list">{services.map(([key,title,description])=><div className="google-capability" key={key}><div><strong>{title}</strong><p>{description}</p></div><Badge>{data.services?.[key]?.authorized?'Authorized':data.connected?'Not authorized':'Not connected'}</Badge><Button disabled={!data.configured||working!==''} onClick={()=>connect(key)}>{working===key?'Opening…':data.services?.[key]?.authorized?'Add access':'Connect'}</Button></div>)}</div><details><summary>Google Console setup instructions</summary><ol><li>Create a Google OAuth web client and add this app origin as an authorized JavaScript origin.</li><li>Add <code>{new URL('/api/google-workspace/callback',location.origin).toString()}</code> as the exact redirect URI.</li><li>Enable only the Sheets, Drive, Calendar and Docs APIs you will use.</li><li>Set server-side OAuth client ID, secret, exact callback URL and a generated 32-byte token encryption key, then run the additive database migration.</li></ol><p>Existing Gmail SMTP/IMAP remains separate. Gmail REST authorization is deferred until its adapter is ready.</p><a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noreferrer">Open Google Cloud credentials</a></details>{data.connected&&<div className="buttons"><span>Google account: {data.email}</span><Button disabled={working!==''} onClick={disconnect}>{working==='disconnect'?'Disconnecting…':'Disconnect and revoke'}</Button></div>}</>}</section>
 }
 
 function AutopilotSettingsCard({ s, busy, wait, setErr, refresh, notify }) {
@@ -1044,7 +1065,7 @@ function WorkforceAutomationSettingsCard({ wf, busy, setBusy, setErr, refresh, n
   )
 }
 
-function OperationsSettingsCards({ category,ops, busy, setBusy, setErr, setNotice, refresh, notify }) {
+function OperationsSettingsCards({ category,ops,user, busy, setBusy, setErr, setNotice, refresh, notify }) {
   if (!ops) return null
   const rt = ops.attendanceRuntime || {}
   const attReady = Boolean(rt.mobileReady ?? ops.attendanceMobileReady ?? ops.attendancePublicOriginConfigured)
@@ -1130,6 +1151,7 @@ f.dispatchEvent(new Event('input',{bubbles:true}))
             Save office location
           </Button>
         </form>
+        <OfficeMap demo={user?.demo} lat={ops.config?.lat} lng={ops.config?.lng} submitted={ops.attendance?.find((event)=>event.submitted_lat!=null&&event.submitted_lng!=null)} />
         <form
           style={{ marginTop: 18, paddingTop: 16, borderTop: '1px solid var(--line)' }}
           onSubmit={(e) => {

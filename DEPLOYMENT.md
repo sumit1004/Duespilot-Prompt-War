@@ -18,15 +18,41 @@ npm start
 
 Open http://localhost:5000 for a local development-mode smoke check. Production mode must use an HTTPS reverse proxy, an HTTPS `FRONTEND_URL` and `COOKIE_SECURE=true`; do not run a production session over plain HTTP. Use `/health/live` for process liveness and `/health/ready` for database readiness. Keep the laptop awake, Windows MySQL running and the Node process supervised. Configure a service manager with the repository as the working directory and restart on failure. Shutdown stops job intake, drains in-flight work and closes the pool.
 
+## MilesWeb Node.js hosting
+
+Deploy the repository to the application directory configured in mPanel, install dependencies with `npm ci`, and build the React app with `npm run build`. Configure the persistent worker to run `npm start` from the repository root. `npm start` runs only the Express server; do not use `npm run dev` or start Vite/cloudflared in hosted production. The server serves `frontend/dist` and preserves React Router deep links. It exits with a clear message if a production build is missing.
+
+Set private production environment variables in mPanel (never commit them). Confirm that the reverse proxy overwrites untrusted forwarded headers before relying on them:
+
+```dotenv
+NODE_ENV=production
+HOST=0.0.0.0
+PORT=3000
+COOKIE_SECURE=true
+FRONTEND_URL=https://duespilot.herositepro.com
+PUBLIC_BASE_URL=https://duespilot.herositepro.com
+DB_SOCKET_PATH=/run/mysqld/mysqld.sock
+TRUST_PROXY=loopback,10.169.10.138
+ATTENDANCE_PUBLIC_ORIGIN=https://duespilot.herositepro.com
+ATTENDANCE_RUNTIME_MANAGED=false
+```
+
+Keep the database host, name, user and password in the hosting environment. `DB_SOCKET_PATH` is optional; when set, mysql2 connects over that Unix socket while retaining the normal credentials and TLS/public-key safeguards. If the provider changes its reverse proxy, verify its source address and forwarded-header behavior, then update `TRUST_PROXY` with that exact IP or a narrow CIDR. The application rejects broad and malformed proxy ranges and never enables unrestricted proxy trust. Keep `COOKIE_SECURE=true`; do not work around proxy configuration by weakening session cookies or CSRF checks.
+
+`GET /health/attendance` returns the attendance-gateway health contract only when the database is reachable and, in production, the configured public origin is valid HTTPS. This checks service readiness, not a worker's physical presence. `GET /health/ready` checks the database. Run the additive database initializer (`npm run db:init`) against the intended production schema during a controlled deployment window after taking a private backup. Do not copy production data or secrets to a local machine.
+
+The mPanel automatic worker's NVM initialization issue remains a hosting-side item to verify with MilesWeb; a successful manual `npm start` does not establish that the supervisor is fixed. Do not delete hosting locks or alter its NVM setup as an application deployment step.
+
 ## Database and backups
 
 Use the existing configured database. Before a schema update, take a private Workbench data and structure export with routines, views and binary documents included, or use mysqldump with --single-transaction and --hex-blob. Verify a restore in a separate database. Run npm run db:init against the intended database. The live-only view isolates historical test communications while preserving their records. Keep private backups off the public web root, with restricted access. Use a dedicated least-privilege MySQL application account for a public rollout and keep the database on loopback or a private network. Configure an encrypted backup destination and a retention policy before long-term operation.
 
 ## Protected temporary access & public Razorpay webhooks
 
-An authorized Cloudflare account, a hostname in that account and an Access policy are needed. In Cloudflare Zero Trust, create a self-hosted Access application for the hostname and allow only the owner and approved judges. Create a named Tunnel, install its connector on this computer using the dashboard's local command, and route only the hostname's HTTP service to http://127.0.0.1:5000. Keep the connector token private. Set `FRONTEND_URL` and `PUBLIC_BASE_URL` to the exact public HTTPS origin and `COOKIE_SECURE=true` before restarting Node. The server trusts loopback for the TLS-forwarding proxy. Keep application login enabled. [Cloudflare Tunnel documentation](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/)
+An authorized Cloudflare account, a hostname in that account and an Access policy are needed. In Cloudflare Zero Trust, create a self-hosted Access application for the hostname and allow only the owner and approved judges. Create a named Tunnel, install its connector on this computer using the dashboard's local command, and route only the hostname's HTTP service to http://127.0.0.1:5000. Keep the connector token private. Set `FRONTEND_URL` and `PUBLIC_BASE_URL` to the exact public HTTPS origin and `COOKIE_SECURE=true` before restarting Node. The server trusts loopback by default; configure any additional verified proxy explicitly through `TRUST_PROXY`. Keep application login enabled. [Cloudflare Tunnel documentation](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/)
 
 Note for Razorpay live webhooks and buyer payment callbacks:
+
 - `POST /api/webhooks/razorpay` must be reachable over HTTPS by Razorpay webhook servers without interactive Cloudflare Access prompts (configure an Access bypass policy strictly scoped to `/api/webhooks/razorpay` and optionally buyer-facing `/payment/status` and `/api/payment-status`, relying on HMAC-SHA256 signature verification with `RAZORPAY_WEBHOOK_SECRET` and `RAZORPAY_KEY_SECRET` at the application layer).
 - Register `${PUBLIC_BASE_URL}/api/webhooks/razorpay` in Razorpay Dashboard → Webhooks and complete `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`, and `RAZORPAY_EXPECTED_ACCOUNT_ID` in `backend/.env`. See [RAZORPAY_SETUP.md](RAZORPAY_SETUP.md).
 

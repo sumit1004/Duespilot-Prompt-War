@@ -14,13 +14,15 @@ import {
   ArrowLeft,
   ChevronDown,
   ChevronUp,
+  Camera,
+  Image as ImageIcon,
 } from 'lucide-react'
-import { Modal, Field, Notice, api, inr, localDate, useApp } from './common'
+import { Modal, Field, Notice, Button, api, inr, localDate, useApp } from './common'
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024
 const MAX_FILES_PER_BATCH = 10
 const MAX_BATCH_BYTES = 50 * 1024 * 1024
-const ALLOWED_EXT_RE = /\.(pdf|csv|xlsx|xls)$/i
+const ALLOWED_EXT_RE = /\.(pdf|csv|xlsx|xls|jpg|jpeg|png|webp)$/i
 
 const initial = {
   number: '',
@@ -389,6 +391,8 @@ export function InvoiceForm({ existing, onClose, onSaved }) {
   const [error, setError] = useState('')
   const [importSummary, setImportSummary] = useState(null)
   const [confirmKey, setConfirmKey] = useState(() => crypto.randomUUID())
+  const [sheetFiles,setSheetFiles]=useState([]),[sheetId,setSheetId]=useState(''),[sheetTabs,setSheetTabs]=useState([]),[sheetTab,setSheetTab]=useState(''),[sheetValues,setSheetValues]=useState([])
+  const [driveFiles,setDriveFiles]=useState([]),[driveId,setDriveId]=useState(''),[sourceBusy,setSourceBusy]=useState('')
 
   useEffect(() => {
     let active = true
@@ -413,7 +417,11 @@ export function InvoiceForm({ existing, onClose, onSaved }) {
 
   const dragDepth = useRef(0)
   const inputRef = useRef(null)
+  const photoInputRef = useRef(null)
+  const previewUrls = useRef(new Set())
   const selectedSignatures = useRef(new Set())
+
+  useEffect(() => () => previewUrls.current.forEach((url) => URL.revokeObjectURL(url)), [])
 
   const summary = useMemo(
     () => ({
@@ -476,7 +484,7 @@ export function InvoiceForm({ existing, onClose, onSaved }) {
         continue
       }
       if (!ALLOWED_EXT_RE.test(f.name)) {
-        rejectedMessages.push(`${f.name}: unsupported format. Choose PDF, CSV, XLSX, or XLS.`)
+        rejectedMessages.push(`${f.name}: unsupported format. Choose PDF, CSV, XLSX, XLS, JPG, PNG, or WebP.`)
         continue
       }
       if (f.size === 0) {
@@ -506,6 +514,8 @@ export function InvoiceForm({ existing, onClose, onSaved }) {
 
     const tempItems = validFiles.map(({ file, sig }, idx) => {
       const ext = (file.name.split('.').pop() || '').toUpperCase()
+      const previewUrl = /\.(jpe?g|png|webp)$/i.test(file.name) ? URL.createObjectURL(file) : ''
+      if (previewUrl) previewUrls.current.add(previewUrl)
       return {
         id: `pending-${Date.now()}-${idx}`,
         name: file.name,
@@ -517,6 +527,7 @@ export function InvoiceForm({ existing, onClose, onSaved }) {
         warnings: [],
         error: '',
         sig,
+        previewUrl,
       }
     })
     const tempIds = new Set(tempItems.map((t) => t.id))
@@ -543,18 +554,54 @@ export function InvoiceForm({ existing, onClose, onSaved }) {
       )
 
       setBatchId(response.batch_id)
-      setFiles(response.files)
+      setFiles(response.files.map((f) => ({
+        ...f,
+        previewUrl: tempItems.find((item) => item.name === f.name && item.size_bytes === f.size_bytes)?.previewUrl || '',
+      })))
       setExistingNumbers(response.existing_numbers || [])
       setRecords(response.records)
       setConfirmKey(crypto.randomUUID())
     } catch (ex) {
       for (const { sig } of validFiles) selectedSignatures.current.delete(sig)
+      for (const item of tempItems) {
+        if (item.previewUrl) {
+          URL.revokeObjectURL(item.previewUrl)
+          previewUrls.current.delete(item.previewUrl)
+        }
+      }
       setFiles((prev) => prev.filter((f) => !tempIds.has(f.id)))
       setError(ex.message)
     } finally {
       setBusy(false)
       if (inputRef.current) inputRef.current.value = ''
+      if (photoInputRef.current) photoInputRef.current.value = ''
     }
+  }
+
+  async function loadSheets(){
+    setSourceBusy('sheets');setError('')
+    try{const result=await api('/google-workspace/spreadsheets');setSheetFiles(result.files||[]);if(!result.files?.length)throw Error('No authorized spreadsheets are available. Open a spreadsheet with the connected app or create one in Google Drive first.');await selectSpreadsheet(result.files[0].id)}catch(ex){setError(ex.message)}finally{setSourceBusy('')}
+  }
+  async function selectSpreadsheet(id){
+    setSheetId(id);setSheetValues([]);setSheetTab('')
+    try{const result=await api('/google-workspace/spreadsheets/'+encodeURIComponent(id));setSheetTabs(result.sheets||[]);if(result.sheets?.length)await loadWorksheet(id,result.sheets[0].title)}catch(ex){setError(ex.message)}
+  }
+  async function loadWorksheet(id,title){
+    setSheetTab(title)
+    try{const range="'"+title.replaceAll("'","''")+"'!A1:Z500";const result=await api('/google-workspace/spreadsheets/'+encodeURIComponent(id)+'/values?range='+encodeURIComponent(range));setSheetValues(result.values||[])}catch(ex){setError(ex.message)}
+  }
+  async function importSelectedSheet(){
+    if(!sheetValues.length)return setError('Choose a worksheet containing invoice rows.')
+    const csv=sheetValues.map(row=>row.map(value=>'"'+String(value??'').replaceAll('"','""')+'"').join(',')).join('\r\n')
+    await processSelectedFiles([new File([csv],`google-sheet-${sheetId.slice(0,10)}.csv`,{type:'text/csv'})])
+  }
+  async function loadDriveFiles(){
+    setSourceBusy('drive');setError('')
+    try{const result=await api('/google-workspace/drive/files');setDriveFiles(result.files||[]);if(!result.files?.length)throw Error('No invoice-compatible files are available in this authorized Drive connection.');setDriveId(result.files[0].id)}catch(ex){setError(ex.message)}finally{setSourceBusy('')}
+  }
+  async function importDriveFile(){
+    setSourceBusy('drive-file');setError('')
+    try{const result=await api('/google-workspace/drive/files/'+encodeURIComponent(driveId)+'/content');const bytes=Uint8Array.from(atob(result.contentBase64),c=>c.charCodeAt(0));const file=new File([bytes],result.name,{type:result.mimeType});await processSelectedFiles([file])}catch(ex){setError(ex.message)}finally{setSourceBusy('')}
   }
 
   async function removeFile(fileEntry) {
@@ -714,8 +761,8 @@ export function InvoiceForm({ existing, onClose, onSaved }) {
       onClose={onClose}
     >
       <p className="upload-desc">
-        Upload one or multiple invoices. DuesPilot will automatically extract and organize your
-        invoice details.
+        Import PDF, Excel or CSV files, or scan a JPG, PNG or WebP invoice. Extracted values stay in
+        review until you confirm the import.
       </p>
 
       <div
@@ -757,7 +804,8 @@ export function InvoiceForm({ existing, onClose, onSaved }) {
           ref={inputRef}
           type="file"
           multiple
-          accept=".pdf,.csv,.xlsx,.xls"
+          accept=".pdf,.csv,.xlsx,.xls,.jpg,.jpeg,.png,.webp,image/*"
+          aria-label="Choose invoice files"
           className="sr-only"
           disabled={busy}
           onChange={(e) => processSelectedFiles(e.target.files)}
@@ -766,19 +814,24 @@ export function InvoiceForm({ existing, onClose, onSaved }) {
           <Upload size={24} />
         </div>
         <strong>Drag &amp; drop your files here</strong>
-        <button
-          type="button"
-          className="btn"
-          disabled={busy}
-          onClick={() => inputRef.current?.click()}
-        >
-          Browse files
-        </button>
+        <div className="upload-choice-row">
+          <button type="button" className="btn primary" disabled={busy} onClick={() => photoInputRef.current?.click()}>
+            <Camera size={16} /> Scan Invoice / Upload Photo
+          </button>
+          <button type="button" className="btn" disabled={busy} onClick={() => inputRef.current?.click()}>
+            <Upload size={16} /> Browse files
+          </button>
+          <button type="button" className="btn" disabled={busy||sourceBusy!==''} onClick={loadSheets}>{sourceBusy==='sheets'?'Loading Sheets…':'Import from Google Sheets'}</button>
+          <button type="button" className="btn" disabled={busy||sourceBusy!==''} onClick={loadDriveFiles}>{sourceBusy==='drive'?'Loading Drive…':'Import from Google Drive'}</button>
+        </div>
+        <input ref={photoInputRef} type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" capture="environment" className="sr-only" aria-label="Take or choose an invoice photo" disabled={busy} onChange={(e) => processSelectedFiles(e.target.files)} />
         <small>
-          Supported formats: PDF, CSV, XLSX, XLS · Multiple files supported · Up to 10 MB per file
-          (max 10 files, 50 MB total)
+          PDF, Excel (XLS/XLSX), CSV, JPG/JPEG, PNG or WebP · Mobile camera capture where supported · Up to 10 MB per file (10 files, 50 MB total)
         </small>
       </div>
+
+      {sheetFiles.length>0&&<section className="card google-source-picker" aria-label="Google Sheets invoice import"><h3>Select a Google Sheet and worksheet</h3><Field label="Spreadsheet"><select value={sheetId} onChange={e=>selectSpreadsheet(e.target.value)}>{sheetFiles.map(file=><option key={file.id} value={file.id}>{file.name}</option>)}</select></Field><Field label="Worksheet"><select value={sheetTab} onChange={e=>loadWorksheet(sheetId,e.target.value)}>{sheetTabs.map(tab=><option key={tab.id} value={tab.title}>{tab.title}</option>)}</select></Field>{sheetValues.length>0&&<><p>Preview · first {Math.min(5,sheetValues.length)} of {sheetValues.length} rows. You can review and correct every imported field before confirmation.</p><div className="scrolltable"><table><tbody>{sheetValues.slice(0,5).map((row,index)=><tr key={index}>{row.slice(0,8).map((value,col)=><td key={col}>{String(value??'')}</td>)}</tr>)}</tbody></table></div><Button disabled={busy||sourceBusy!==''} onClick={importSelectedSheet}>Use worksheet and review invoices</Button></>}</section>}
+      {driveFiles.length>0&&<section className="card google-source-picker" aria-label="Google Drive invoice import"><h3>Import an authorized Drive file</h3><Field label="File"><select value={driveId} onChange={e=>setDriveId(e.target.value)}>{driveFiles.map(file=><option key={file.id} value={file.id}>{file.name} · {file.mimeType}</option>)}</select></Field><Button disabled={busy||sourceBusy!==''} onClick={importDriveFile}>{sourceBusy==='drive-file'?'Loading file…':'Upload to review invoices'}</Button></section>}
 
       <div className="upload-secondary">
         <button
@@ -812,8 +865,9 @@ export function InvoiceForm({ existing, onClose, onSaved }) {
             {files.map((f) => (
               <div className="queue-item" key={f.id}>
                 <div className="queue-main">
-                  {f.format === 'PDF' ? <FileUp size={16} /> : <FileSpreadsheet size={16} />}
+                  {['JPEG','PNG','WEBP','JPG','JPEG'].includes(f.format) ? <ImageIcon size={16} /> : f.format === 'PDF' ? <FileUp size={16} /> : <FileSpreadsheet size={16} />}
                   <div className="queue-meta">
+                    {f.previewUrl && <img className="invoice-photo-preview" src={f.previewUrl} alt={'Preview of '+f.name} />}
                     <span className="queue-name">{f.name}</span>
                     <small>
                       {f.format} · {formatBytes(f.size_bytes)}

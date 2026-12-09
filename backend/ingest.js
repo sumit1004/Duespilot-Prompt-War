@@ -18,7 +18,7 @@ export const MAX_SHEETS_PER_WORKBOOK = 25
 export const MAX_ROWS_PER_SHEET = 2000
 export const MAX_COLS_PER_SHEET = 60
 export const MAX_CELLS_PER_WORKBOOK = 50000
-export const SUPPORTED_EXTENSIONS = ['.pdf', '.csv', '.xlsx', '.xls']
+export const SUPPORTED_EXTENSIONS = ['.pdf', '.csv', '.xlsx', '.xls', '.jpg', '.jpeg', '.png', '.webp']
 
 export const INTERNAL_FIELDS = [
   'number',
@@ -292,6 +292,7 @@ export function detectFileFormat(buffer, filename = '') {
     buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
   const isJpeg =
     buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff
+  const isWebp = buffer.length >= 12 && buffer.subarray(0, 4).toString('ascii') === 'RIFF' && buffer.subarray(8, 12).toString('ascii') === 'WEBP'
   const isExe = buffer.length >= 2 && buffer[0] === 0x4d && buffer[1] === 0x5a
   const headText = buffer.subarray(0, 1024).toString('utf8').replace(/^\uFEFF/, '').trimStart()
   const isSpreadsheetXml = headText.startsWith('<?xml') && headText.includes('<Workbook')
@@ -340,8 +341,15 @@ export function detectFileFormat(buffer, filename = '') {
     return 'XLS'
   }
 
+  const imageByExtension = { '.jpg': isJpeg, '.jpeg': isJpeg, '.png': isPng, '.webp': isWebp }
+  if (Object.hasOwn(imageByExtension, ext) || (!ext && (isJpeg || isPng || isWebp))) {
+    const valid = ext ? imageByExtension[ext] : isJpeg || isPng || isWebp
+    if (!valid) throw ingestError(422, 'Image content does not match a supported JPG, PNG or WebP file.', 'INVALID_IMAGE')
+    return isJpeg ? 'JPEG' : isPng ? 'PNG' : 'WEBP'
+  }
+
   // CSV validation: reject binary signatures and NUL bytes.
-  if (isPdfStart || isZip || isOle2 || isPng || isJpeg || isExe || buffer.includes(0)) {
+  if (isPdfStart || isZip || isOle2 || isPng || isJpeg || isWebp || isExe || buffer.includes(0)) {
     throw ingestError(422, 'File content is not a valid CSV text file.', 'INVALID_CSV')
   }
   return 'CSV'
@@ -1466,17 +1474,19 @@ function splitLabeledPdfBlocks(text) {
   return blocks
 }
 
-export async function extractPdfRecords(buffer, filename, fileId, documentId) {
-  const text = await readPdfText(buffer)
+export async function extractPdfRecords(buffer, filename, fileId, documentId, format = 'PDF') {
+  const mimeType = ({ PDF: 'application/pdf', JPEG: 'image/jpeg', PNG: 'image/png', WEBP: 'image/webp' })[format]
+  if (!mimeType) throw ingestError(422, 'Unsupported invoice document format.', 'UNSUPPORTED_TYPE')
+  const text = format === 'PDF' ? await readPdfText(buffer) : ''
   const warnings = []
   let extractedItems = []
 
   if (!env.GEMINI_API_KEY) {
-    warnings.push(
-      'Gemini is disconnected. Basic text extraction only. Check every field and enter missing details.',
-    )
-    const blocks = splitLabeledPdfBlocks(text)
-    extractedItems = blocks.map((blk) => extractLabeledFields(blk))
+    warnings.push(format === 'PDF'
+      ? 'Gemini is disconnected. Basic text extraction only. Check every field and enter missing details.'
+      : 'Gemini is disconnected. Image scanning is unavailable; enter and confirm the invoice details manually.')
+    const blocks = format === 'PDF' ? splitLabeledPdfBlocks(text) : []
+    extractedItems = blocks.length ? blocks.map((blk) => extractLabeledFields(blk)) : [{}]
   } else {
     const parts = [
       {
@@ -1487,8 +1497,8 @@ export async function extractPdfRecords(buffer, filename, fileId, documentId) {
           'If multiple invoices appear mixed or boundaries cannot be identified reliably, set ambiguous_multiple=true and return a clear warning without combining unrelated amounts.',
       },
     ]
-    if (text.trim().length >= 80) parts.push({ text: text.slice(0, 40000) })
-    else parts.push({ inlineData: { mimeType: 'application/pdf', data: buffer.toString('base64') } })
+    if (format === 'PDF' && text.trim().length >= 80) parts.push({ text: text.slice(0, 40000) })
+    else parts.push({ inlineData: { mimeType, data: buffer.toString('base64') } })
 
     const pdfInvoiceFields = ['number', 'buyer', 'email', 'phone', 'issued', 'due', 'total', 'opening_paid', 'currency', 'notes']
     let parsed
@@ -1532,15 +1542,15 @@ export async function extractPdfRecords(buffer, filename, fileId, documentId) {
       const retryable = e?.status === 429 || e?.status >= 500 || !e?.status
       const message =
         e?.status === 429
-          ? 'Gemini rate limit reached while extracting this PDF. Retry this file in a moment.'
-          : 'Gemini could not extract this PDF right now. Retry this file or enter details manually.'
-      throw ingestError(retryable ? 503 : 422, message, 'PDF_EXTRACTION_FAILED', { retryable })
+          ? 'Gemini rate limit reached while scanning this invoice. Retry this file in a moment.'
+          : 'Gemini could not scan this invoice right now. Retry this file or enter details manually.'
+      throw ingestError(retryable ? 503 : 422, message, 'DOCUMENT_EXTRACTION_FAILED', { retryable })
     }
 
     if (parsed.ambiguous_multiple) {
       warnings.push(
         parsed.warning ||
-          'This PDF may contain multiple invoices whose boundaries were unclear. Review carefully before importing.',
+          'This document may contain multiple invoices whose boundaries were unclear. Review carefully before importing.',
       )
     } else if (parsed.warning) {
       warnings.push(parsed.warning)

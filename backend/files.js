@@ -26,8 +26,10 @@ export function upload(file, pdfOnly = false) {
       ? 'image/png'
       : !pdfOnly && bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255
         ? 'image/jpeg'
-        : ''
-  requireThat(mime, 422, pdfOnly ? 'Select a valid PDF.' : 'Select a PDF, PNG or JPEG.')
+        : !pdfOnly && bytes.subarray(0, 4).toString('ascii') === 'RIFF' && bytes.subarray(8, 12).toString('ascii') === 'WEBP'
+          ? 'image/webp'
+          : ''
+  requireThat(mime, 422, pdfOnly ? 'Select a valid PDF.' : 'Select a PDF, PNG, JPEG or WebP image.')
   return {
     bytes,
     mime,

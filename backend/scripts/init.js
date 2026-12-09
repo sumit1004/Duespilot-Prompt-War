@@ -99,6 +99,20 @@ const PAYMENT_COLUMN_MIGRATIONS = [
 ]
 
 async function migrateExistingTables(dbName) {
+  const [userColumns] = await pool.query(
+    `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=? AND TABLE_NAME='users'`,
+    [dbName],
+  )
+  if (!userColumns.some((column) => column.COLUMN_NAME === 'password_enabled')) {
+    await pool.query('ALTER TABLE users ADD COLUMN password_enabled BOOLEAN NOT NULL DEFAULT TRUE AFTER password_hash')
+  }
+  const [attendanceColumns] = await pool.query(
+    `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=? AND TABLE_NAME='ops_attendance'`,
+    [dbName],
+  )
+  const attendanceColumnNames = new Set(attendanceColumns.map((column) => column.COLUMN_NAME))
+  if (!attendanceColumnNames.has('latitude')) await pool.query('ALTER TABLE ops_attendance ADD COLUMN latitude DOUBLE NULL AFTER accuracy_m')
+  if (!attendanceColumnNames.has('longitude')) await pool.query('ALTER TABLE ops_attendance ADD COLUMN longitude DOUBLE NULL AFTER latitude')
   await pool.query(`
     CREATE TABLE IF NOT EXISTS demo_sessions (
       token_hash CHAR(64) COLLATE utf8mb4_bin PRIMARY KEY,

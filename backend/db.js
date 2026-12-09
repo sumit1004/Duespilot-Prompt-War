@@ -18,6 +18,8 @@ export function getDatabaseConfig({ includeDatabase = true } = {}) {
     password: env.DB_PASSWORD ?? '',
     ...(includeDatabase ? { database: databaseName } : {}),
   }
+  const socketPath = env.DB_SOCKET_PATH?.trim()
+  if (socketPath) config.socketPath = socketPath
   if (env.DB_SERVER_PUBLIC_KEY_FILE) {
     config.serverPublicKey = readFileSync(env.DB_SERVER_PUBLIC_KEY_FILE, 'utf8')
   } else if (env.DB_SSL === 'true') {

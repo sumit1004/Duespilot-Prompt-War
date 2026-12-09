@@ -34,19 +34,19 @@ PUBLIC_BASE_URL=http://localhost:5000
 
 ### Variable Reference
 
-| Variable | Description |
-|---|---|
-| `RAZORPAY_ENABLED` | Set to `true` to enable Razorpay payment link creation and reconciliation; `false` keeps online collection disabled. |
-| `RAZORPAY_MODE` | `test` for Razorpay Test Mode (`rzp_test_...`) or `live` for production (`rzp_live_...`). |
-| `RAZORPAY_WORKSPACE_ID` | Authorized workspace ID (`1` for **tarq digital**). |
-| `RAZORPAY_KEY_ID` | Razorpay Key ID from Dashboard → Account & Settings → API Keys. |
-| `RAZORPAY_KEY_SECRET` | Razorpay Key Secret (server-only). Used for API auth and `callback_url` HMAC-SHA256 verification. |
-| `RAZORPAY_WEBHOOK_ENABLED` | Set `false` for localhost polling-only Test Mode; set `true` once publicly hosted with a registered webhook secret. |
-| `RAZORPAY_WEBHOOK_SECRET` | Optional when `RAZORPAY_WEBHOOK_ENABLED=false`; required when webhooks are enabled. |
-| `RAZORPAY_EXPECTED_ACCOUNT_ID` | Optional Razorpay `acc_...` ID (leave blank in local Test Mode unless restricting webhooks to a specific account). |
-| `RAZORPAY_POLLING_ENABLED` | `true` to enable background Razorpay API polling (`GET /v1/payment_links/:id`, `GET /v1/payments/:id`). |
-| `RAZORPAY_RECONCILIATION_INTERVAL_SECONDS` | Background polling/retry interval in seconds (`10`–`3600`, default `15` in Test Mode). |
-| `PUBLIC_BASE_URL` | `http://localhost:5000` for localhost dev callbacks, or your public HTTPS origin in production (`https://...`). |
+| Variable                                   | Description                                                                                                          |
+| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| `RAZORPAY_ENABLED`                         | Set to `true` to enable Razorpay payment link creation and reconciliation; `false` keeps online collection disabled. |
+| `RAZORPAY_MODE`                            | `test` for Razorpay Test Mode (`rzp_test_...`) or `live` for production (`rzp_live_...`).                            |
+| `RAZORPAY_WORKSPACE_ID`                    | Authorized workspace ID (`1` for **tarq digital**).                                                                  |
+| `RAZORPAY_KEY_ID`                          | Razorpay Key ID from Dashboard → Account & Settings → API Keys.                                                      |
+| `RAZORPAY_KEY_SECRET`                      | Razorpay Key Secret (server-only). Used for API auth and `callback_url` HMAC-SHA256 verification.                    |
+| `RAZORPAY_WEBHOOK_ENABLED`                 | Set `false` for localhost polling-only Test Mode; set `true` once publicly hosted with a registered webhook secret.  |
+| `RAZORPAY_WEBHOOK_SECRET`                  | Optional when `RAZORPAY_WEBHOOK_ENABLED=false`; required when webhooks are enabled.                                  |
+| `RAZORPAY_EXPECTED_ACCOUNT_ID`             | Optional Razorpay `acc_...` ID (leave blank in local Test Mode unless restricting webhooks to a specific account).   |
+| `RAZORPAY_POLLING_ENABLED`                 | `true` to enable background Razorpay API polling (`GET /v1/payment_links/:id`, `GET /v1/payments/:id`).              |
+| `RAZORPAY_RECONCILIATION_INTERVAL_SECONDS` | Background polling/retry interval in seconds (`10`–`3600`, default `15` in Test Mode).                               |
+| `PUBLIC_BASE_URL`                          | `http://localhost:5000` for localhost dev callbacks, or your public HTTPS origin in production (`https://...`).      |
 
 ## 3. Razorpay Dashboard Configuration Steps
 

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import { readFileSync } from 'node:fs'
 import pkg from 'whatsapp-web.js'
-import { boundedLockKey, getWhatsAppLockName, env } from '../backend/db.js'
+import { boundedLockKey, getWhatsAppLockName, env, getDatabaseConfig } from '../backend/db.js'
+import { getTrustedProxyConfig, createApp } from '../backend/server.js'
 import {
   resolveIncomingSenderPhone,
   getAuthTimeoutMs,
@@ -13,6 +14,61 @@ import { installFramenavigatedGuard, isRecoverableFrameError } from '../backend/
 import { buildIntegrationDiagnostics } from '../scripts/diagnose-integrations.js'
 import { assertSafeDevelopmentDatabase, waitForBackendReady } from '../scripts/dev.js'
 import { parseCloudflaredUrl, waitForHealthCheck } from '../scripts/dev-attendance.js'
+
+test('database configuration keeps TCP defaults and applies an optional Unix socket without weakening TLS', () => {
+  const keys = ['DB_HOST', 'DB_PORT', 'DB_USER', 'DB_NAME', 'DB_SOCKET_PATH', 'DB_SSL', 'DB_SSL_CA', 'DB_SSL_REJECT_UNAUTHORIZED']
+  const saved = Object.fromEntries(keys.map((key) => [key, env[key]]))
+  try {
+    env.DB_HOST = '127.0.0.1'
+    env.DB_PORT = '3306'
+    env.DB_USER = 'qa_user'
+    env.DB_NAME = 'duespilot_qa'
+    delete env.DB_SOCKET_PATH
+    delete env.DB_SSL
+    const tcp = getDatabaseConfig()
+    assert.equal(tcp.host, '127.0.0.1')
+    assert.equal(tcp.port, 3306)
+    assert.equal(tcp.socketPath, undefined)
+    env.DB_SOCKET_PATH = ' /run/mysqld/mysqld.sock '
+    const socket = getDatabaseConfig()
+    assert.equal(socket.socketPath, '/run/mysqld/mysqld.sock')
+    env.DB_SSL = 'true'
+    env.DB_SSL_REJECT_UNAUTHORIZED = 'true'
+    assert.equal(getDatabaseConfig().ssl.rejectUnauthorized, true)
+  } finally {
+    for (const key of keys) {
+      if (saved[key] === undefined) delete env[key]
+      else env[key] = saved[key]
+    }
+  }
+})
+
+test('trusted proxy configuration accepts explicit narrow proxies and rejects broad or malformed trust', () => {
+  assert.deepEqual(getTrustedProxyConfig('loopback,10.169.10.138'), ['loopback', '10.169.10.138'])
+  assert.deepEqual(getTrustedProxyConfig('192.0.2.0/28,2001:db8::1'), ['192.0.2.0/28', '2001:db8::1'])
+  assert.throws(() => getTrustedProxyConfig('*'), /Invalid TRUST_PROXY/)
+  assert.throws(() => getTrustedProxyConfig('10.0.0.0/99'), /Invalid TRUST_PROXY/)
+  assert.throws(() => getTrustedProxyConfig('10.0.0.0/8'), /Invalid TRUST_PROXY/)
+  assert.throws(() => getTrustedProxyConfig('proxy.internal'), /Invalid TRUST_PROXY/)
+})
+
+test('secure-cookie proxy trust accepts configured HTTPS proxies and rejects untrusted forwarded-header sources', () => {
+  const previousSecure = env.COOKIE_SECURE
+  const previousProxy = env.TRUST_PROXY
+  try {
+    env.COOKIE_SECURE = 'true'
+    env.TRUST_PROXY = 'loopback,10.169.10.138'
+    const trust = createApp().get('trust proxy fn')
+    assert.equal(trust('127.0.0.1', 0), true)
+    assert.equal(trust('10.169.10.138', 0), true)
+    assert.equal(trust('198.51.100.23', 0), false)
+  } finally {
+    if (previousSecure === undefined) delete env.COOKIE_SECURE
+    else env.COOKIE_SECURE = previousSecure
+    if (previousProxy === undefined) delete env.TRUST_PROXY
+    else env.TRUST_PROXY = previousProxy
+  }
+})
 import {
   normalizeHttpsOrigin,
   applyAttendanceRuntimeIpc,

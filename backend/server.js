@@ -2,11 +2,13 @@ import express from 'express'
 import helmet from 'helmet'
 import { rateLimit } from 'express-rate-limit'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { isIP } from 'node:net'
 import { ZodError } from 'zod'
 import { existsSync } from 'node:fs'
 import { env, query, pool, describeDatabaseError } from './db.js'
 import { auth } from './auth.js'
 import routes from './routes.js'
+import googleWorkspace from './googleWorkspace.js'
 import operations,{locate,attendanceContext} from './operations.js'
 import { applyAttendanceRuntimeIpc } from './attendanceRuntime.js'
 import workforce, {startWorkforceJobs} from './workforce/routes.js'
@@ -15,14 +17,34 @@ import { restoreWorkforceWhatsAppSessions, shutdownWhatsAppSessions, getSessionS
 import { registerWhatsAppBuyerListeners } from './whatsappRecovery.js'
 import { startJobs } from './jobs.js'
 import { ingestWebhookEvent, verifyAndRecordCallback, getReceiptStatusByToken } from './razorpay.js'
+export function getTrustedProxyConfig(value = env.TRUST_PROXY) {
+  const entries = String(value || 'loopback').split(',').map((part) => part.trim()).filter(Boolean)
+  if (!entries.length) throw new Error('TRUST_PROXY must contain loopback or explicit proxy IP/CIDR entries.')
+  for (const entry of entries) {
+    if (entry === 'loopback') continue
+    if (entry.includes('/')) {
+      const [address, prefix, ...extra] = entry.split('/')
+      const family = isIP(address)
+      const bits = Number(prefix)
+      const minPrefix = family === 4 ? 24 : 64
+      if (extra.length || !family || !/^\d+$/.test(prefix) || bits < minPrefix || bits > (family === 4 ? 32 : 128)) {
+        throw new Error(`Invalid TRUST_PROXY entry '${entry}'. Use loopback or a specific IP/CIDR.`)
+      }
+    } else if (!isIP(entry)) {
+      throw new Error(`Invalid TRUST_PROXY entry '${entry}'. Use loopback or a specific IP/CIDR.`)
+    }
+  }
+  return entries
+}
 export function createApp() {
   const app = express()
   app.disable('x-powered-by')
-  if (env.COOKIE_SECURE === 'true') app.set('trust proxy', 'loopback')
+  if (env.COOKIE_SECURE === 'true') app.set('trust proxy', getTrustedProxyConfig())
   app.use(
     helmet({
       strictTransportSecurity: env.COOKIE_SECURE === 'true' ? undefined : false,
-      contentSecurityPolicy: { directives: { 'upgrade-insecure-requests': null } },
+      crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
+      contentSecurityPolicy: { directives: { 'upgrade-insecure-requests': null, scriptSrc:["'self'",'https://apis.google.com'],connectSrc:["'self'",'https://identitytoolkit.googleapis.com','https://securetoken.googleapis.com','https://www.googleapis.com','https://oauth2.googleapis.com','https://accounts.google.com','https://firebaseinstallations.googleapis.com'],frameSrc:["'self'",'https://www.google.com','https://accounts.google.com','https://*.firebaseapp.com'],imgSrc:["'self'",'data:','https://www.google.com','https://*.googleusercontent.com'] } },
     }),
   )
   app.use(
@@ -81,6 +103,19 @@ export function createApp() {
     await query('SELECT 1')
     res.json({ status: 'ready', database: 'connected' })
   })
+  app.get('/health/attendance', async (req, res) => {
+    try {
+      await query('SELECT 1')
+      const publicOrigin = String(env.ATTENDANCE_PUBLIC_ORIGIN || '').trim()
+      if (env.NODE_ENV === 'production') {
+        const parsed = new URL(publicOrigin)
+        if (parsed.protocol !== 'https:' || parsed.origin !== publicOrigin.replace(/\/$/, '')) throw new Error('Invalid attendance HTTPS origin.')
+      }
+      res.json({ status: 'ok', service: 'attendance-gateway' })
+    } catch {
+      res.status(503).json({ status: 'unavailable', service: 'attendance-gateway' })
+    }
+  })
   const attendanceLimiter = rateLimit({
     windowMs: 60000,
     limit: 60,
@@ -91,6 +126,7 @@ export function createApp() {
   app.post('/api/attendance/context', attendanceLimiter, attendanceContext)
   app.post('/api/attendance/location', attendanceLimiter, locate)
   auth(app)
+  app.use('/api/google-workspace', googleWorkspace)
   app.use('/api/operations',operations)
   app.use('/api/workforce',workforce)
   app.use('/api', routes)
@@ -124,6 +160,19 @@ export function createApp() {
   return app
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const dist = fileURLToPath(new URL('../frontend/dist/', import.meta.url))
+  if (env.NODE_ENV === 'production' && !existsSync(dist)) {
+    console.error('Production frontend build is missing. Run `npm run build` before starting the server.')
+    process.exit(1)
+  }
+  if (env.COOKIE_SECURE === 'true') {
+    try {
+      getTrustedProxyConfig()
+    } catch (error) {
+      console.error(`Invalid production proxy configuration: ${error.message}`)
+      process.exit(1)
+    }
+  }
   try {
     await query('SELECT 1')
     await query('DELETE FROM sessions WHERE expires<=UNIX_TIMESTAMP()')

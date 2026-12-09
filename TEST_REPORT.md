@@ -110,7 +110,6 @@ The configured database reported duespilot on MySQL port 3306. The connection us
   - `npm run test:mail` verified live Gmail `SMTP Connected` and `IMAP Connected`.
 - **Blocked / manual live items:** Live mobile GPS capture against a phone requires a public HTTPS hostname configured in `ATTENDANCE_PUBLIC_ORIGIN` (unavailable on `localhost` HTTP). Live WhatsApp and external phone interaction require an owner-authorized test device and recipient. No phone number or linked account is published here.
 
-
 ## UI redesign & full verification (latest check)
 
 - **6-Item Primary Rail, Grouped Section Tabs & Responsive Polish:** Consolidated navigation (`frontend/src/Workspace.jsx`, `main.jsx`, `design.css`) into `Overview`, `Receivables` (`Invoices`, `Inbox`, `Recovery`), `Workforce` (`Workers`, `Tasks`, `Attendance`, `Payroll`, `Notifications`), `AI Copilot`, `Business Insights` (`Cash Flow`, `Reports`, `Impact`, `Activity`), and `Settings` (`General`, `Integrations`, `Automation`, `Attendance`, `Owner Access`, `Reports`, `Account`), with responsive `<dialog>` mobile drawer, unified KPI strip, `timezone` in `/api/auth/me` (`backend/auth.js`), `PATCH /api/workforce/reminders/:id` optimistic concurrency (`backend/workforce/routes.js`), and toolbar/grid form sizing fixes (`design.css`).
@@ -123,7 +122,6 @@ The configured database reported duespilot on MySQL port 3306. The connection us
   - `node tests/ui-redesign.js after` (`duespilot_ui_qa`): verified all 21 routes, 6 `.dp-nav` links, active link count `=== 1`, browser back/forward/reload, and zero horizontal overflow at `1440`, `1280`, `1024`, `768`, and `390`px.
   - `npm run test:mail`: verified `SMTP Connected` and `IMAP Connected`.
   - The isolated QA fixture workspace remained intact with local backend and Vite health checks returning HTTP `200`. Private production invoice, worker and session details are redacted.
-
 
 ## WhatsApp incoming lock, @lid resolution, startup readiness & mobile attendance gateway (current check)
 
@@ -144,7 +142,6 @@ The configured database reported duespilot on MySQL port 3306. The connection us
   - `cloudflared` is not installed (`winget install --id Cloudflare.cloudflared` needed if authorized), and no public Quick Tunnel or `ATTENDANCE_PUBLIC_ORIGIN` was exposed externally without owner authorization.
   - Live phone-to-phone incoming WhatsApp and live phone GPS tests require an owner-authorized test mobile number. No phone number is published here.
 
-
 ## Unified single-command development startup & runtime attendance lifecycle (latest check)
 
 - **Architecture & features implemented:**
@@ -162,9 +159,10 @@ The configured database reported duespilot on MySQL port 3306. The connection us
   - **Run #1 (`npm run dev`):** Verified tunnel detection, the restricted attendance route, safe duplicate startup failure and gateway health. The temporary URL is redacted.
   - **Run #2 (`npm run dev` restart):** Verified non-fatal tunnel health fallback, local backend and frontend readiness, and clean shutdown. Temporary public tunnel names are intentionally redacted.
   - **Run #3 (`npm run dev:local`):** Verified `--local` mode (`[Gateway] Disabled (--local)`, `[Attendance] Unavailable`), Backend `5000` & Frontend `5173` ready, and graceful shutdown.
+
 # December 2026 audit rerun
 
-The final focused pass was checked on 9 December 2026 using Node.js 24.15.0. Unit tests passed 41/41, including invoice-migration and Copilot positive/negative regressions. The latest reported isolated serial MySQL/API result passed 50/50, giving 91/91 combined tests and backend coverage of 78.59% lines, 69.99% branches and 78.30% functions. A fresh `duespilot_final_qa` rerun in this environment was blocked because MySQL at `127.0.0.1:3306` timed out. The recorded browser regression passed with zero console/request failures. The recorded accessibility journey had zero confirmed axe violations; this pass corrected Workers/Payroll table captions and column scopes and matched the Integrations select accessible name to its visible label. The landing color-contrast review remains intentionally deferred to the planned landing redesign. The Vite production build, application-wide lint, focused lint and formatting check passed.
+The final focused pass was checked on 9 December 2026 using Node.js 24.15.0. Unit tests passed 41/41, including invoice-migration and Copilot positive/negative regressions. The latest reported isolated serial MySQL/API result passed 50/50, giving 91/91 combined tests and backend coverage of 78.59% lines, 69.99% branches and 78.30% functions. A fresh `duespilot_final_qa` rerun in this environment was blocked because MySQL at `127.0.0.1:3306` timed out. The recorded browser regression passed with zero console/request failures. The recorded accessibility journey had zero confirmed axe violations; this pass corrected Workers/Payroll table captions and column scopes and matched the Integrations select accessible name to its visible label. A later built-app Playwright review corrected the preview heading hierarchy, four confirmed low-contrast text pairs and clipped mobile navigation; the landing/signup check then reported zero axe violations or incomplete checks at nine responsive widths. The Vite production build, application-wide lint, focused lint and formatting check passed.
 
 Dependency status changed from the previously observed `npm audit --omit=dev` result of 16 vulnerabilities (11 high, 5 moderate, 0 critical) to zero vulnerabilities in both full and production-only audits. WhatsApp remains on `1.34.8`; compatible overrides update `@puppeteer/browsers` to `3.3.1`, `chromium-bidi` to `161.0.8209-0` and `glob` to `15.0.3`. Compatibility smoke checks confirmed WhatsApp `Client`, Puppeteer launch, browser path helpers, CJS `archiver`, `glob.sync` and `archiver-utils` expansion. No installed `node_modules` files were edited, and the `whatsapp-web.js` downgrade suggested by `npm audit fix --force` was not applied.
 
@@ -175,3 +173,11 @@ The previously recorded benchmark measured helper median/p95 `0.0567/0.1237 ms` 
 The focused demo implementation adds a separate hashed-cookie `demo_sessions` authorization path, per-session `businesses.demo=1` synthetic data, server-side action allowlisting, expiration/request limits, reset/exit cleanup, and provider-boundary rejection. The existing dashboard routes are reused. Horizon Digital seed data contains nine invoices, six workers, payroll, tasks, simulated conversations, attendance, cash inputs and activity records. Synthetic settlements are marked Demo/Test and excluded from live totals. `Run Demo Workflow` uses deterministic recovery processing plus a controlled `provider_mode='demo'` reconciliation event; it does not contact Gmail, WhatsApp Web/Chromium, Gemini, Meta or Razorpay.
 
 Demo browser and MySQL integration verification is still pending until the isolated QA MySQL service is available. No public deployment or owner workspace access is part of Demo Mode.
+
+## Current local engineering rerun — 2026-12-09
+
+This record supersedes older unit-count and coverage summaries for the current uncommitted checkout only. `npm test` passed 54/54; application-wide ESLint, expanded Prettier checks, the production build, and `git diff --check` passed. Offline coverage measured 23.89% lines, 63.78% branches, and 29.98% functions across backend files; DB integration coverage was unavailable. The production bundle has a 512.57 kB largest-chunk warning.
+
+The benchmark reported helper median/p95 0.1962/3.7069 ms over 100,000 iterations and Express liveness median/p95 0.7597/2.2915 ms over 100 requests, with zero errors. Current full and production npm audits were blocked by registry DNS failure; prior vulnerability counts in this report are historical, not a result of this rerun. MySQL-backed integration, demo browser, and protected-route accessibility runs timed out against `127.0.0.1:3306`. No database, production host, or external provider was modified or contacted.
+
+The local CI workflow now includes isolated MySQL and browser checks, secret-history scanning, dependency audits, coverage and benchmark artifacts. It remains unverified on GitHub because no push was made.

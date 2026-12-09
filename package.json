@@ -28,11 +28,14 @@
     "test:coverage": "node --import ./tests/qa.js --experimental-test-coverage --test-coverage-include=\"backend/**/*.js\" --test --test-concurrency=1 tests/*.test.js tests/integration.js tests/*.integration.js",
     "db:qa": "node --import ./tests/qa.js backend/scripts/init.js",
     "benchmark": "node tests/benchmark.js",
+    "check:frontend-secrets": "node scripts/check-frontend-secrets.js",
     "lint": "eslint eslint.config.js tests/offline.js tests/qa.js tests/accessibility.js tests/agent-security.integration.js --max-warnings=0",
     "lint:all": "eslint backend frontend/src frontend/vite.config.js scripts tests eslint.config.js --max-warnings=0",
-    "format:check": "prettier --check package.json eslint.config.js \"docs/**/*.md\" README.md SECURITY.md tests/qa.js tests/offline.js"
+    "format:check": "prettier --check package.json eslint.config.js \"*.md\" \"docs/**/*.md\" \".github/workflows/*.yml\" tests/qa.js tests/offline.js"
   },
   "dependencies": {
+    "@firebase/app": "^0.16.7",
+    "@firebase/auth": "^1.13.11",
     "@google/genai": "^3.7.0",
     "bcryptjs": "^3.0.3",
     "csv-parse": "^7.0.3",
@@ -40,6 +43,7 @@
     "express": "^5.3.0",
     "express-rate-limit": "^8.7.5",
     "express-session": "^1.19.0",
+    "firebase-admin": "^14.6.0",
     "helmet": "^8.3.0",
     "imapflow": "^2.12.2",
     "lucide-react": "^1.88.0",
@@ -62,13 +66,13 @@
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.65.2",
+    "@vitejs/plugin-react": "^6.3.1",
     "eslint": "^10.16.0",
     "globals": "^17.15.0",
     "prettier": "^3.10.2",
     "supertest": "^7.3.2",
-    "@playwright/test": "^1.65.2",
-    "vite": "^8.4.1",
-    "@vitejs/plugin-react": "^6.3.1"
+    "vite": "^8.4.1"
   },
   "overrides": {
     "whatsapp-web.js": {

@@ -10,7 +10,11 @@
 
 The prototype uses Google Gemini for bounded reasoning, Google Antigravity for AI-assisted engineering, Gmail for buyer communication, and a MySQL-backed execution layer for persistent business state. The public demo uses synthetic records and simulated provider events, not real customer data or money.
 
+<<<<<<< Updated upstream
 **Release status:** Core workflows have passed isolated regression tests and a hosted login was manually exercised. The MilesWeb automatic-worker startup issue remains unresolved; public availability depends on the running backend. The latest local changes and additional Google integrations require their own release verification before deployment. See [Verification evidence](#verification-evidence) and [Google ecosystem](#google-ecosystem).
+=======
+**Release status:** Core workflows have prior isolated regression evidence and a hosted login was previously exercised. The MilesWeb automatic-worker startup issue remains unresolved; public availability depends on the running backend. The latest local changes require release verification before deployment. See [current verification evidence](docs/EVALUATION_EVIDENCE.md) and [Google ecosystem](#google-ecosystem).
+>>>>>>> Stashed changes
 
 ## Contents
 
@@ -38,12 +42,21 @@ This is an illustrative scenario, not a customer case study. The underlying prob
 
 ## Who it serves and the market opportunity
 
+<<<<<<< Updated upstream
 | Public evidence | Scale | Source |
 | --- | ---: | --- |
 | MSME and informal micro-enterprise registrations on Udyam/Udyam Assist | 10.32 crore | [Ministry of MSME dashboard](https://dashboard.msme.gov.in/), snapshot dated 8 December 2026 |
 | Estimated funds locked in delayed MSME payments | ₹8.1 lakh crore | Economic Survey 2025–26 estimate, reported in [PIB parliamentary committee release](https://www.pib.gov.in/PressReleasePage.aspx?PRID=2238242&lang=1&reg=3) |
 | MSME Samadhaan applications in the cited 2026 report | 2,56,892 | [PIB parliamentary committee release](https://www.pib.gov.in/PressReleasePage.aspx?PRID=2238242&lang=1&reg=3) |
 | Amount involved in those applications | ₹55,244.31 crore | Same report |
+=======
+| Public evidence                                                        |            Scale | Source                                                                                                                                                      |
+| ---------------------------------------------------------------------- | ---------------: | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| MSME and informal micro-enterprise registrations on Udyam/Udyam Assist |      10.32 crore | [Ministry of MSME dashboard](https://dashboard.msme.gov.in/), snapshot dated 8 December 2026                                                                |
+| Estimated funds locked in delayed MSME payments                        |  ₹8.1 lakh crore | Economic Survey 2025–26 estimate, reported in [PIB parliamentary committee release](https://www.pib.gov.in/PressReleasePage.aspx?PRID=2238242&lang=1&reg=3) |
+| MSME Samadhaan applications in the cited 2026 report                   |         2,56,892 | [PIB parliamentary committee release](https://www.pib.gov.in/PressReleasePage.aspx?PRID=2238242&lang=1&reg=3)                                               |
+| Amount involved in those applications                                  | ₹55,244.31 crore | Same report                                                                                                                                                 |
+>>>>>>> Stashed changes
 
 These figures establish problem scale, not DuesPilot's addressable software revenue, customer count, or recovery performance. Registrations include informal enterprises and do not imply all businesses need or can pay for this product. Application claims are not necessarily verified or collectible debts.
 
@@ -57,12 +70,21 @@ These figures establish problem scale, not DuesPilot's addressable software reve
 
 DuesPilot focuses on the execution gap between records, conversations and outcomes. It is not intended to replace statutory accounting, a bank, a payroll disbursement system or a legal recovery service.
 
+<<<<<<< Updated upstream
 | Workflow pattern | Remaining work for the owner | DuesPilot approach |
 | --- | --- | --- |
 | Spreadsheet or invoice register | Find overdue items, follow up and reconcile manually | Scheduled eligibility checks and persistent recovery state |
 | Messaging and AI drafting tools | Copy, send, track and decide the next step | Policy-gated delivery and inbound reply interpretation |
 | Payment-link tools | Match the payment to the correct invoice and handle exceptions | Provider-linked reconciliation and a transactional ledger |
 | Separate workforce and cash tools | Reconcile tasks, attendance and payroll with incoming cash | Unified owner workspace with cash commitments and reports |
+=======
+| Workflow pattern                  | Remaining work for the owner                                   | DuesPilot approach                                         |
+| --------------------------------- | -------------------------------------------------------------- | ---------------------------------------------------------- |
+| Spreadsheet or invoice register   | Find overdue items, follow up and reconcile manually           | Scheduled eligibility checks and persistent recovery state |
+| Messaging and AI drafting tools   | Copy, send, track and decide the next step                     | Policy-gated delivery and inbound reply interpretation     |
+| Payment-link tools                | Match the payment to the correct invoice and handle exceptions | Provider-linked reconciliation and a transactional ledger  |
+| Separate workforce and cash tools | Reconcile tasks, attendance and payroll with incoming cash     | Unified owner workspace with cash commitments and reports  |
+>>>>>>> Stashed changes
 
 This is a product positioning comparison of workflow categories, not a claim that named competitors lack these capabilities. The differentiator to validate is the combination of autonomous execution, verified outcomes, exception handling and owner control for small businesses.
 
@@ -118,6 +140,7 @@ For explicit, routine instructions such as a balance request, original invoice r
 
 ### Illustrative recovery journey
 
+<<<<<<< Updated upstream
 | Stage | Agent behavior | Evidence or guard |
 | --- | --- | --- |
 | Observe | Detect an overdue invoice | Due date, current verified balance and policy |
@@ -127,6 +150,17 @@ For explicit, routine instructions such as a balance request, original invoice r
 | Use a tool | Create or reuse an eligible Razorpay link | Merchant/workspace, invoice, currency and environment binding |
 | Verify | Receive signed event or retrieve provider status | Provider identity, signature where applicable and payment checks |
 | Adapt | Update balance, acknowledge or schedule next follow-up | Transactional ledger, idempotency and recorded action |
+=======
+| Stage      | Agent behavior                                         | Evidence or guard                                                |
+| ---------- | ------------------------------------------------------ | ---------------------------------------------------------------- |
+| Observe    | Detect an overdue invoice                              | Due date, current verified balance and policy                    |
+| Decide     | Choose an eligible reminder or hold                    | Consent, limits, dispute state, pause and recovery mode          |
+| Act        | Send an authorized email or WhatsApp message           | Versioned approval and transport result                          |
+| Interpret  | Buyer requests a link or promises a date               | Deduplicated thread, deterministic or Gemini classification      |
+| Use a tool | Create or reuse an eligible Razorpay link              | Merchant/workspace, invoice, currency and environment binding    |
+| Verify     | Receive signed event or retrieve provider status       | Provider identity, signature where applicable and payment checks |
+| Adapt      | Update balance, acknowledge or schedule next follow-up | Transactional ledger, idempotency and recorded action            |
+>>>>>>> Stashed changes
 
 A promise or a "paid" message never changes verified balances by itself. Uncertain SMTP submissions are not blindly retried. A full verified settlement stops routine collections. See [Agent design](docs/AGENT_DESIGN.md).
 
@@ -202,6 +236,7 @@ The following inventory describes core capabilities represented in the existing 
 
 Google technology is central to the system's interpretation layer and development workflow. MySQL remains the source of truth for operational and financial data.
 
+<<<<<<< Updated upstream
 | Google technology | Role | Status at documentation snapshot |
 | --- | --- | --- |
 | Google Antigravity | AI-assisted development, debugging, testing and iteration | Development tool used; not a runtime service |
@@ -218,6 +253,24 @@ Google technology is central to the system's interpretation layer and developmen
 | Google Docs API | Editable business and recovery reports | Planned / implementation in progress |
 | Firebase Cloud Messaging | Optional business-event notifications | Planned / implementation in progress |
 | Gmail REST API | Optional per-workspace OAuth mail adapter | Planned; SMTP/IMAP remains the existing transport |
+=======
+| Google technology            | Role                                                                                   | Status at documentation snapshot                                              |
+| ---------------------------- | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Google Antigravity           | AI-assisted development, debugging, testing and iteration                              | Development tool used; not a runtime service                                  |
+| Gemini API (`@google/genai`) | Bounded reply interpretation, structured tool arguments, Copilot and PDF understanding | Core implementation; live use requires configured model/key                   |
+| Gmail                        | Real buyer communication through SMTP/IMAP                                             | Core implementation; authorized mailbox and network access required           |
+| Gemini image understanding   | Invoice photo extraction from JPG, PNG and WebP using review pipeline                  | Reported implemented in newer local checkout; release/UI verification pending |
+| Google AI Studio             | Model/prompt experimentation and API-key setup                                         | Developer tooling; only claim specific usage if actually performed            |
+| Firebase Authentication      | Google sign-in with MySQL identity mapping and existing sessions                       | Planned / implementation in progress; not claimed as shipped                  |
+| Google Sheets API            | Invoice/worker import and report export                                                | Planned / implementation in progress                                          |
+| Google Drive API             | Authorized document import and report storage                                          | Planned / implementation in progress                                          |
+| Google Calendar API          | Payment commitments, task deadlines and follow-ups                                     | Planned / implementation in progress                                          |
+| Gemini Audio                 | Hindi/English/Hinglish speech-to-text Copilot                                          | Planned / implementation in progress                                          |
+| Google Maps                  | Optional attendance and geofence visualization                                         | Planned / implementation in progress                                          |
+| Google Docs API              | Editable business and recovery reports                                                 | Planned / implementation in progress                                          |
+| Firebase Cloud Messaging     | Optional business-event notifications                                                  | Planned / implementation in progress                                          |
+| Gmail REST API               | Optional per-workspace OAuth mail adapter                                              | Planned; SMTP/IMAP remains the existing transport                             |
+>>>>>>> Stashed changes
 
 **Integration design:** Google sign-in is not permission to read someone's Drive, Sheets, Calendar or Gmail. Future Workspace integrations require explicit OAuth consent, least-privilege scopes, workspace-scoped resource access and protected server-side token storage. No Firestore migration is required. Update this status table only after the corresponding code, UI and test evidence exist on the submitted revision. No Google Cloud hosting, ADK, Genkit or Vertex AI usage is claimed.
 
@@ -245,6 +298,7 @@ flowchart LR
     Ops --> DB
 ```
 
+<<<<<<< Updated upstream
 | Layer | Technology |
 | --- | --- |
 | Frontend | React, JSX, Vite, normal CSS, React Router, Lucide icons |
@@ -271,6 +325,34 @@ flowchart LR
 | `backend/attendanceGateway.js`, `backend/attendanceRuntime.js` | Restricted public local attendance transport and readiness |
 | `backend/demo.js` | Synthetic evaluator sessions and isolation |
 | `scripts/`, `tests/`, `docs/` | Startup, diagnostics, regression suites and engineering evidence |
+=======
+| Layer         | Technology                                                         |
+| ------------- | ------------------------------------------------------------------ |
+| Frontend      | React, JSX, Vite, normal CSS, React Router, Lucide icons           |
+| API and jobs  | Node.js, Express, node-cron                                        |
+| Persistence   | MySQL, mysql2, relational constraints and transactions             |
+| AI            | Google Gemini SDK, strict structured inputs, bounded tool dispatch |
+| Communication | Nodemailer, ImapFlow, mailparser, whatsapp-web.js / Puppeteer      |
+| Payments      | Razorpay API and signed provider-event verification                |
+| Documents     | PDF parsing, PDFKit, SheetJS, CSV parser                           |
+| Security      | Zod, bcrypt, express-session, Helmet, rate limiting                |
+| Engineering   | Node test runner, Supertest, Playwright, axe, ESLint, Prettier     |
+
+### Repository map
+
+| Location                                                       | Responsibility                                                               |
+| -------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `frontend/src/`                                                | Public pages, application shell, invoice, operations and settings interfaces |
+| `backend/server.js`, `backend/auth.js`                         | API setup, secure sessions, origins and authorization                        |
+| `backend/db.js`, `backend/schema.sql`                          | Database configuration, core persistence and ledger-related schema           |
+| `backend/agent.js`, `backend/policy.js`, `backend/ai.js`       | Recovery decisions, safety policy and AI provider integration                |
+| `backend/ingest.js`, `backend/routes.js`                       | File ingestion and business API routes                                       |
+| `backend/mail.js`, `backend/razorpay.js`, `backend/ledger.js`  | Delivery and verified financial operations                                   |
+| `backend/workforce/`, `backend/operations.js`                  | Workers, tasks, attendance, payroll, messaging and business operations       |
+| `backend/attendanceGateway.js`, `backend/attendanceRuntime.js` | Restricted public local attendance transport and readiness                   |
+| `backend/demo.js`                                              | Synthetic evaluator sessions and isolation                                   |
+| `scripts/`, `tests/`, `docs/`                                  | Startup, diagnostics, regression suites and engineering evidence             |
+>>>>>>> Stashed changes
 
 ## Security, reliability and accessibility
 
@@ -293,13 +375,18 @@ flowchart LR
 ### Accessibility and responsive experience
 
 - Shared forms, labeled controls, semantic layouts, visible states and mobile workflows are part of the existing design.
+<<<<<<< Updated upstream
 - Prior browser regression included mobile Workforce and mobile layout interactions, and prior axe runs reported zero confirmed violations in exercised pages. Manual contrast/semantic review findings have existed; a full current responsive/accessibility sweep remains pending.
+=======
+- A fresh built-app Playwright check of the landing/signup UI found zero axe violations or incomplete checks, no page errors, and no overflow at nine widths from 320 to 1920 px; the mobile navigation and signup link worked. Protected application routes, dialogs, browser zoom and assistive-technology review remain pending because their QA database was unavailable.
+>>>>>>> Stashed changes
 - The next release must verify keyboard access, responsive reflow, focus behavior, contrast and actual interactions at mobile, tablet and desktop widths. Automated axe results alone are not accessibility certification.
 
 See [SECURITY.md](SECURITY.md), [agent design](docs/AGENT_DESIGN.md) and [requirements](docs/REQUIREMENTS.md).
 
 ## Verification evidence
 
+<<<<<<< Updated upstream
 **Do not interpret these separate runs as a single fresh release result.** The following are documented historical or owner-reported results from 9 December 2026. Rerun against the exact final checkout/commit before submission.
 
 | Check | Recorded result | Evidence boundary |
@@ -317,6 +404,27 @@ See [SECURITY.md](SECURITY.md), [agent design](docs/AGENT_DESIGN.md) and [requir
 
 Regression scenarios include cross-workspace tool selection, arbitrary model-text rejection in automatic mode, forged payment signatures, duplicate captures, partial/full payment and refund handling, upload isolation, attendance token checks, scheduled jobs, WhatsApp lifecycle, stale approvals, and isolated demo entry/reset/exit. See [testing](docs/TESTING.md) and [traceability](docs/TRACEABILITY.md).
 
+=======
+**Current local verification, 9 December 2026.** These results apply to the current uncommitted checkout. They are not a GitHub Actions result, hosted release, or full end-to-end verification.
+
+| Check                                                        | Current result                                                                                         | Evidence boundary                                                                                                     |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| Offline unit suite                                           | 54 passed, 0 failed                                                                                    | Fresh `npm test`; providers disabled by `tests/offline.js`.                                                           |
+| Backend coverage                                             | 23.89% lines, 63.78% branches, 29.98% functions                                                        | Fresh offline-only coverage run. Do not compare to historical DB-backed coverage as if the workloads were equivalent. |
+| Application-wide lint                                        | Passed, zero warnings                                                                                  | Fresh `npm run lint:all`.                                                                                             |
+| Formatting                                                   | Passed                                                                                                 | Fresh `npm run format:check`, now includes root Markdown, docs and CI YAML.                                           |
+| Production build                                             | Passed                                                                                                 | Vite transformed 2,239 modules; largest minified chunk is 512.57 kB and triggers a size warning.                      |
+| Benchmark                                                    | Helpers: median 0.1962 ms / p95 3.7069 ms; health endpoint: median 0.7597 ms / p95 2.2915 ms; 0 errors | 100,000 helper iterations and 100 loopback requests on the local Windows runtime; microbenchmark only.                |
+| MySQL integration, browser and protected-route accessibility | Blocked                                                                                                | QA database `127.0.0.1:3306` timed out; no owner database was changed.                                                |
+| Dependency audits                                            | Blocked                                                                                                | npm registry DNS failed; no current vulnerability count is claimed.                                                   |
+| GitHub Actions                                               | Pending                                                                                                | Workflow improvements are local and have not been pushed.                                                             |
+| Live services and deployment                                 | Not verified in this run                                                                               | Credentials and owner-authorized hosting access were not used.                                                        |
+
+Regression scenarios include cross-workspace tool selection, arbitrary model-text rejection in automatic mode, forged payment signatures, duplicate captures, partial/full payment and refund handling, upload isolation, attendance token checks, scheduled jobs, WhatsApp lifecycle, stale approvals, and isolated demo entry/reset/exit. See [testing](docs/TESTING.md) and [traceability](docs/TRACEABILITY.md).
+
+See [PromptWars evaluation evidence](docs/EVALUATION_EVIDENCE.md) for the six-parameter evidence matrix, measured limits, and current feature status.
+
+>>>>>>> Stashed changes
 ## Run locally
 
 Requirements: Node.js 22.13+ (a compatible supported LTS version is recommended), MySQL 8 or verified compatible MariaDB, npm and a dedicated local database. Run from the repository root.
@@ -383,6 +491,7 @@ Known release limits:
 
 ## Evaluation traceability
 
+<<<<<<< Updated upstream
 | PromptWars criterion | Demonstrable implementation and evidence |
 | --- | --- |
 | Code Quality | Modular service separation, React components, validated domain operations, API and schema documentation; see [architecture](docs/ARCHITECTURE.md) |
@@ -390,6 +499,15 @@ Known release limits:
 | Efficiency | Deterministic zero-model-call fixtures, cached/retried work, idempotency, bounded operations; see [agent design](docs/AGENT_DESIGN.md) |
 | Testing | Reproducible offline, integration, browser, accessibility and coverage commands; see [testing](docs/TESTING.md) |
 | Accessibility | Existing mobile regression and axe evidence, with manual review and updated viewport validation still required |
+=======
+| PromptWars criterion        | Demonstrable implementation and evidence                                                                                                                  |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Code Quality                | Modular service separation, React components, validated domain operations, API and schema documentation; see [architecture](docs/ARCHITECTURE.md)         |
+| Security                    | Server-scoped authorization, CSRF, signatures, ledger invariants, untrusted model boundaries and demo isolation; see [security](SECURITY.md)              |
+| Efficiency                  | Deterministic zero-model-call fixtures, cached/retried work, idempotency, bounded operations; see [agent design](docs/AGENT_DESIGN.md)                    |
+| Testing                     | Reproducible offline, integration, browser, accessibility and coverage commands; see [testing](docs/TESTING.md)                                           |
+| Accessibility               | Existing mobile regression and axe evidence, with manual review and updated viewport validation still required                                            |
+>>>>>>> Stashed changes
 | Problem Statement Alignment | Persistent observe–reason–act–verify–adapt recovery loop, authorized external tools, exception handling and owner controls; try [Demo Mode](docs/DEMO.md) |
 
 ## Engineering documentation

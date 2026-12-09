@@ -434,15 +434,16 @@ async function processSingleUploadedFile(businessId, fileObj, batchId) {
   let docId = fileObj.document_id || null
   try {
     let extracted
-    if (format === 'PDF') {
+    if (['PDF', 'JPEG', 'PNG', 'WEBP'].includes(format)) {
       if (!docId) {
+        const mime = ({ PDF: 'application/pdf', JPEG: 'image/jpeg', PNG: 'image/png', WEBP: 'image/webp' })[format]
         const doc = await query(
-          "INSERT INTO documents(business_id,name,kind,mime,bytes) VALUES(?,?,'Original','application/pdf',?)",
-          [businessId, safeName, fileObj.buffer],
+          "INSERT INTO documents(business_id,name,kind,mime,bytes) VALUES(?,?,'Original',?,?)",
+          [businessId, safeName, mime, fileObj.buffer],
         )
         docId = doc.insertId
       }
-      extracted = await extractPdfRecords(fileObj.buffer, safeName, fileId, docId)
+      extracted = await extractPdfRecords(fileObj.buffer, safeName, fileId, docId, format)
     } else if (format === 'CSV') {
       extracted = await extractCsvRecords(fileObj.buffer, safeName, fileId)
     } else {

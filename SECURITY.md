@@ -32,3 +32,7 @@ Keep `backend/.env`, WhatsApp sessions, database backups and provider credential
 ## Reporting
 
 Do not include buyer, worker, token, payment or provider credentials in issues. Reproduce against a dedicated schema ending in `_qa` or `_test`, redact logs and report the affected commit and endpoint.
+
+## Current verification boundary
+
+The current local offline suite passed its authentication, proxy, signed-payment, token-encryption and formula-injection regression cases. Current npm audit requests could not reach the registry, and the GitHub secret-history scan is configured but has not run. The tracked file list contains no `.env`, private-key, database-backup, or WhatsApp session paths; this path check is not a substitute for Gitleaks content/history scanning. Do not treat the historical December vulnerability count above as a fresh audit result.

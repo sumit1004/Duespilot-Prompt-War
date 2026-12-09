@@ -7,6 +7,7 @@ import { query, one, env, requireThat, tx } from './db.js'
 import { email, password } from './domain.js'
 import { workspace } from './workspace.js'
 import { demoApi, demoSessionMiddleware, demoProfileForBusiness } from './demo.js'
+import { verifyGoogleFirebaseToken, firebaseWebConfig, firebaseAdminConfigured } from './firebaseAuth.js'
 const lifetime = 7 * 86400000
 class SessionStore extends session.Store {
   get(id, cb) {
@@ -118,6 +119,7 @@ export function auth(app) {
     req.session.csrf ||= csrf()
     res.json(await profile(req))
   })
+  app.get('/api/auth/google/config', (req, res) => { const config=firebaseWebConfig();res.json({ configured:Boolean(config)&&firebaseAdminConfigured(),webConfigured:Boolean(config),adminConfigured:firebaseAdminConfigured(),config:firebaseAdminConfigured()?config:null }) })
   const limit = rateLimit({
     windowMs: 15 * 60000,
     limit: 50,
@@ -149,11 +151,28 @@ export function auth(app) {
       [v.email],
     )
     requireThat(
-      u && (await bcrypt.compare(v.password, u.password_hash)),
+      u && u.password_enabled !== 0 && (await bcrypt.compare(v.password, u.password_hash)),
       401,
       'Email or password is incorrect.',
     )
     res.json(await signIn(req, { user: u.id, b: u.b }))
+  })
+  app.post('/api/auth/google', limit, async (req, res) => {
+    requireThat(!req.demo, 403, 'Google sign-in is disabled in Demo Mode.')
+    const v = z.object({ idToken: z.string().min(20).max(8192), business: z.string().trim().max(150).optional() }).parse(req.body)
+    const identity = await verifyGoogleFirebaseToken(v.idToken)
+    const linked = await one('SELECT u.id,b.id b FROM user_auth_identities i JOIN users u ON u.id=i.user_id JOIN businesses b ON b.user_id=u.id WHERE i.provider=? AND i.provider_subject=? AND b.demo=0', ['firebase_google', identity.uid])
+    if (linked) return res.json(await signIn(req, { user: linked.id, b: linked.b }))
+    const existing = await one('SELECT id FROM users WHERE email=?', [identity.email])
+    requireThat(!existing, 409, 'This email already has an account. Sign in with your password, then link Google in Settings → Account.')
+    requireThat(v.business, 400, 'Enter a business name to create a new workspace with Google.')
+    const hash = await bcrypt.hash(randomBytes(48).toString('base64url'), 12)
+    const owner = await tx(async (db) => {
+      const account = await workspace(db, { name: identity.name, business: v.business, email: identity.email, hash, passwordEnabled: false })
+      await query('INSERT INTO user_auth_identities(user_id,provider,provider_subject,email) VALUES(?,?,?,?)', [account.user, 'firebase_google', identity.uid, identity.email], db)
+      return account
+    })
+    res.status(201).json(await signIn(req, owner))
   })
   app.use('/api', async (req, res, next) => {
     if (req.demo) {
@@ -188,6 +207,29 @@ export function auth(app) {
       ? res.clearCookie('duespilot.demo.sid').json({ ok: true, demoMode: false })
       : req.session.destroy((e) => (e ? next(e) : res.clearCookie('duespilot.sid').json({ ok: true }))),
   )
+  app.get('/api/auth/google/identity', async (req, res) => {
+    const identity = await one('SELECT email FROM user_auth_identities WHERE user_id=? AND provider=?', [req.session.user, 'firebase_google'])
+    const account = await one('SELECT password_enabled FROM users WHERE id=?',[req.session.user])
+    res.json({ linked: Boolean(identity), email: identity?.email || null,hasPassword:Boolean(account?.password_enabled) })
+  })
+  app.post('/api/auth/google/link', limit, async (req, res) => {
+    requireThat(!req.demo, 403, 'Account linking is disabled in Demo Mode.')
+    const v = z.object({ idToken: z.string().min(20).max(8192) }).parse(req.body)
+    const identity = await verifyGoogleFirebaseToken(v.idToken)
+    const existing = await one('SELECT user_id FROM user_auth_identities WHERE provider=? AND provider_subject=?', ['firebase_google', identity.uid])
+    const userIdentity = await one('SELECT provider_subject FROM user_auth_identities WHERE provider=? AND user_id=?', ['firebase_google', req.session.user])
+    requireThat(!existing || Number(existing.user_id) === Number(req.session.user), 409, 'That Google account is already linked to another DuesPilot account.')
+    requireThat(!userIdentity || userIdentity.provider_subject === identity.uid,409,'Unlink the currently connected Google account before linking another one.')
+    await query('INSERT INTO user_auth_identities(user_id,provider,provider_subject,email) VALUES(?,?,?,?) ON DUPLICATE KEY UPDATE email=VALUES(email)', [req.session.user, 'firebase_google', identity.uid, identity.email])
+    res.json({ linked: true, email: identity.email })
+  })
+  app.delete('/api/auth/google/link', async (req, res) => {
+    requireThat(!req.demo, 403, 'Account unlinking is disabled in Demo Mode.')
+    const account = await one('SELECT password_enabled FROM users WHERE id=?', [req.session.user])
+    requireThat(account?.password_enabled, 403, 'Set a password before unlinking your only sign-in method.')
+    await query('DELETE FROM user_auth_identities WHERE user_id=? AND provider=?', [req.session.user, 'firebase_google'])
+    res.json({ linked: false })
+  })
   app.post('/api/auth/change-password', limit, async (req, res) => {
     requireThat(!req.demo, 403, 'Password changes are disabled in Demo Mode.')
     const v = z.object({ current: z.string().max(128), password }).parse(req.body)
@@ -212,5 +254,15 @@ export function auth(app) {
       )
     })
     res.json(await signIn(req, { user: u.id, b: req.b }))
+  })
+  app.post('/api/auth/set-password',limit,async(req,res)=>{
+    requireThat(!req.demo,403,'Password changes are disabled in Demo Mode.')
+    const v=z.object({password}).parse(req.body)
+    const identity=await one('SELECT id FROM user_auth_identities WHERE user_id=? AND provider=?',[req.session.user,'firebase_google'])
+    const account=await one('SELECT password_enabled FROM users WHERE id=?',[req.session.user])
+    requireThat(identity&&!account?.password_enabled,409,'This account already has a password or is not linked to Google.')
+    const hash=await bcrypt.hash(v.password,12)
+    await query('UPDATE users SET password_hash=?,password_enabled=1 WHERE id=? AND password_enabled=0',[hash,req.session.user])
+    res.json(await signIn(req,{user:req.session.user,b:req.b}))
   })
 }

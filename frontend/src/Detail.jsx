@@ -871,6 +871,7 @@ function Reviews({ i, paymentSettings, closed, refresh }) {
 
 function RecoveryContextPanel({ i, s, closed, mutate, refresh }) {
   const { notify } = useApp()
+  const [driveEvidenceBusy,setDriveEvidenceBusy]=useState(false),[driveEvidenceUrl,setDriveEvidenceUrl]=useState('')
   const [busyMode, setBusyMode] = useState(false)
   const [prefPhone, setPrefPhone] = useState(i.buyer_phone || '')
   const [prefConsent, setPrefConsent] = useState(Boolean(i.whatsapp_consent))
@@ -880,6 +881,8 @@ function RecoveryContextPanel({ i, s, closed, mutate, refresh }) {
   const eff = i.effective_recovery_mode || { effectiveMode: 'manual', override: 'inherit' }
   const latestRun = (i.agent_runs || [])[0]
   const latestPay = (i.payments || [])[0]
+  async function saveEvidenceToDrive(){setDriveEvidenceBusy(true);try{const response=await fetch('/api/invoices/'+i.id+'/evidence',{credentials:'same-origin'});if(!response.ok)throw Error('Invoice evidence PDF could not be generated.');const pdf=await response.blob();const formData=new FormData();formData.append('name',`Invoice ${i.number} evidence.pdf`);formData.append('file',pdf,`Invoice-${i.number}-evidence.pdf`);const result=await api('/google-workspace/drive/files','POST',formData);setDriveEvidenceUrl(result.webViewLink);notify('Evidence saved to Google Drive.')}catch(error){notify(error.message,true)}finally{setDriveEvidenceBusy(false)}}
+  async function addInvoiceFollowup(){try{const date=String(i.due).slice(0,10);await api('/google-workspace/calendar/events','POST',{eventKey:'invoice:'+i.id,title:'Invoice follow-up — '+i.number,start:date+'T09:00:00',end:date+'T09:30:00',timezone:'Asia/Kolkata',description:`Follow up with ${i.buyer} about outstanding INR ${i.outstanding}.`});notify('Invoice follow-up added to Calendar.')}catch(error){notify(error.message,true)}}
   const nextFollowup = i.followup_tasks
     .filter((t) => t.state === 'Pending' && ['Reminder', 'Commitment'].includes(t.kind))
     .sort((a, b) => a.due.localeCompare(b.due))[0]
@@ -1042,6 +1045,9 @@ function RecoveryContextPanel({ i, s, closed, mutate, refresh }) {
           <a className="btn" href={'/api/invoices/' + i.id + '/evidence'}>
             <Download size={14} /> Export evidence
           </a>
+          <Button onClick={addInvoiceFollowup}>Add follow-up to Calendar</Button>
+          <Button disabled={driveEvidenceBusy} onClick={saveEvidenceToDrive}>{driveEvidenceBusy?'Saving…':'Save evidence to Drive'}</Button>
+          {driveEvidenceUrl&&<a className="textlink" href={driveEvidenceUrl} target="_blank" rel="noreferrer">Open saved evidence</a>}
         </div>
         {!closed && i.overdue > 0 && (
           <details className="pref-form" style={{ marginTop: 12 }}>

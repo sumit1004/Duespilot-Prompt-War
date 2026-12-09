@@ -1,8 +1,8 @@
 import { query, env } from './db.js'
-export async function workspace(db, { name, business, email, hash, demo = false }) {
+export async function workspace(db, { name, business, email, hash, demo = false, passwordEnabled = true }) {
   const user = await query(
-    'INSERT INTO users(name,email,password_hash) VALUES(?,?,?)',
-    [name, email, hash],
+    'INSERT INTO users(name,email,password_hash,password_enabled) VALUES(?,?,?,?)',
+    [name, email, hash, passwordEnabled],
     db,
   )
   const row = await query(

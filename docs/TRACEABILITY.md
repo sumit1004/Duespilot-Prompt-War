@@ -13,3 +13,5 @@
 | NFR-006     | `DEPLOYMENT.md`, `.gitignore`, package scripts                  | repository and deployment review                                        | Submission readiness     |
 
 The challenge mapping is concrete. Observation is event ingestion and scheduler work. Decision-making is deterministic classification plus bounded Gemini interpretation. Tool interaction is validated calls in `executeTool` and operations actions. Adaptation is persisted commitments, disputes, retries, payment reconciliation and follow-up state. Every claim still requires the fresh command output listed in `docs/TESTING.md`.
+
+The current six-parameter evidence matrix, actual local measurements, and blocked checks are maintained in [EVALUATION_EVIDENCE.md](EVALUATION_EVIDENCE.md). It distinguishes current results from historical test and provider reports.

@@ -41,12 +41,34 @@ try {
     await page.waitForLoadState('networkidle')
     await page.getByRole('heading', { level: 1 }).first().waitFor()
     await auditPage(page, path, errors)
+    if(path==='/login'){
+      const google=page.getByRole('button',{name:'Continue with Google'})
+      await google.waitFor()
+      const config=await (await page.request.get(origin+'/api/auth/google/config')).json()
+      if(!config.configured){await page.getByText(/Google sign-in setup required/i).waitFor();assert.equal(await google.isDisabled(),true,'missing Firebase configuration disables Google only')}
+      else assert.equal(await google.isDisabled(),false,'configured Google sign-in is usable')
+    }
   }
   await page.goto(origin)
-  await page.getByRole('heading', { name: /Stop chasing payments/ }).waitFor()
+  await page.getByRole('heading', { name: /Less chasing/ }).waitFor()
+  const landingHeadings = await page.locator('main h1, main h2, main h3').evaluateAll((nodes) => nodes.map((node) => Number(node.tagName.slice(1))))
+  for (let index = 1; index < landingHeadings.length; index += 1) {
+    assert.ok(landingHeadings[index] <= landingHeadings[index - 1] + 1, `landing heading order skips a level at index ${index}`)
+  }
+  await page.setViewportSize({ width: 390, height: 844 })
+  const landingMenu = page.locator('.mobile-menu')
+  await landingMenu.click()
+  assert.equal(await landingMenu.getAttribute('aria-expanded'), 'true')
+  await page.getByRole('navigation').getByRole('link', { name: 'Features' }).waitFor()
+  await page.getByRole('navigation').getByRole('link', { name: 'Log in' }).waitFor()
+  await page.getByRole('navigation').getByRole('button', { name: 'Explore Demo' }).waitFor()
+  await page.getByRole('navigation').getByRole('link', { name: 'Create Workspace' }).waitFor()
+  await page.getByRole('button', { name: 'Close navigation' }).click()
+  assert.equal(await page.getByRole('button', { name: 'Open navigation' }).getAttribute('aria-expanded'), 'false')
+  await page.setViewportSize({ width: 1440, height: 1000 })
   if (capture) await page.screenshot({ path: 'test-results/landing.png' })
   await auditPage(page, 'landing', errors)
-  await page.getByRole('link', { name: 'Get Started Free', exact: true }).first().click()
+  await page.getByRole('link', { name: 'Create Workspace', exact: true }).first().click()
   signupEmail = randomUUID() + '@example.invalid'
   await page.getByLabel('Full name').fill('Browser Owner')
   await auditPage(page, 'signup', errors)
@@ -67,9 +89,22 @@ try {
     if (capture) await page.screenshot({path:dest+'/'+route.replace('/','-')+'.png'})
     await auditPage(page, route, errors)
     if(phase==='after'){
+      if(route==='integrations'){
+        await page.getByRole('heading',{name:'Connect Google Workspace'}).waitFor()
+        for(const label of ['Google Sheets','Google Drive','Google Calendar','Google Docs'])await page.getByText(label,{exact:true}).waitFor()
+        await page.getByRole('heading',{name:'Google Maps'}).waitFor()
+      }
+      if(route==='copilot')await page.getByRole('button',{name:'Start voice recording'}).waitFor()
+      if(route==='reports')for(const label of ['Export to Sheets','Save to Drive','Export to Docs'])await page.getByRole('button',{name:label}).waitFor()
+      if(route==='settings/account')await page.getByRole('button',{name:'Continue with Google to link'}).waitFor()
+      if(route==='workforce/workers'){
+        await page.getByRole('button',{name:/Import Excel/}).click()
+        await page.getByRole('button',{name:'Import workers from Google Sheets'}).waitFor()
+        await page.getByRole('button',{name:'Close dialog'}).click()
+      }
       assert.equal(await page.locator('.dp-nav a[aria-current=page]').count(),1,route)
       assert.equal(await page.locator('.dp-nav a').count(),6)
-      for(const width of [1440,1280,1024,768,390]){
+      for(const width of [1440,1280,1024,768,414,390,375,360,320]){
         await page.setViewportSize({width,height:900})
         const extra=await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)
         if(extra>1)errors.push(route+' overflow '+width+': '+extra)
@@ -102,6 +137,28 @@ try {
     await page.goForward()
     assert.match(page.url(),/workforce\/tasks/)
   }
+  await page.setViewportSize({width:390,height:844})
+  await page.goto(origin+'/app/invoices')
+  await page.getByRole('heading',{name:'Invoices',exact:true}).waitFor()
+  await page.getByRole('button',{name:'Add Invoice'}).click()
+  const uploadDialog=page.getByRole('dialog',{name:'Upload invoices'})
+  await uploadDialog.waitFor()
+  const photoButton=uploadDialog.getByRole('button',{name:/Scan Invoice \/ Upload Photo/})
+  assert.equal(await photoButton.isVisible(),true,'invoice photo action is visible')
+  const photoInput=uploadDialog.getByLabel('Take or choose an invoice photo')
+  assert.match(await photoInput.getAttribute('accept'),/image\/jpeg.*image\/png.*image\/webp/)
+  assert.equal(await photoInput.getAttribute('capture'),'environment')
+  await uploadDialog.getByRole('button',{name:'Import from Google Sheets'}).waitFor()
+  await uploadDialog.getByRole('button',{name:'Import from Google Drive'}).waitFor()
+  await photoInput.setInputFiles({name:'invoice-photo.jpg',mimeType:'image/jpeg',buffer:Buffer.from('/9j/2Q==','base64')})
+  await uploadDialog.getByRole('img',{name:'Preview of invoice-photo.jpg'}).waitFor()
+  await uploadDialog.getByText(/Image scanning is unavailable; enter and confirm the invoice details manually/i).waitFor()
+  const total=uploadDialog.getByRole('textbox',{name:'Total amount row 1'})
+  assert.equal(await total.inputValue(),'','missing image amounts stay blank for review')
+  assert.equal(await uploadDialog.getByRole('button',{name:/Import 0 invoices/}).isDisabled(),true,'unreviewed image data cannot be imported')
+  await uploadDialog.getByRole('button',{name:'Remove invoice-photo.jpg'}).click()
+  await photoButton.waitFor()
+  await page.setViewportSize({width:1440,height:1000})
   assert.deepEqual(errors,[])
 } finally {
   await browser?.close()

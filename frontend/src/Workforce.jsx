@@ -151,7 +151,7 @@ function WorkerEditor({ d, row, close, save }) {
 function Importer({ d, close, save }) {
   const [rows, set] = useState([]),
     [error, err] = useState(''),
-    [busy, wait] = useState(false)
+    [busy, wait] = useState(false),[sheets,setSheets]=useState([]),[sheetId,setSheetId]=useState(''),[tabs,setTabs]=useState([]),[tab,setTab]=useState(''),[sheetBusy,setSheetBusy]=useState(false)
   async function upload(f) {
     if (!f) return
     const fd = new FormData()
@@ -167,11 +167,25 @@ function Importer({ d, close, save }) {
       wait(false)
     }
   }
+  async function loadSheets(){
+    setSheetBusy(true);err('')
+    try{const result=await api('/google-workspace/spreadsheets');setSheets(result.files||[]);if(!result.files?.length)throw Error('No authorized Google Sheets are available.');await chooseSheet(result.files[0].id)}catch(e){err(e.message)}finally{setSheetBusy(false)}
+  }
+  async function chooseSheet(id){
+    setSheetId(id);setTabs([]);set([])
+    try{const result=await api('/google-workspace/spreadsheets/'+encodeURIComponent(id));setTabs(result.sheets||[]);if(result.sheets?.length)await chooseTab(id,result.sheets[0].title)}catch(e){err(e.message)}
+  }
+  async function chooseTab(id,title){
+    setTab(title);setSheetBusy(true)
+    try{const range="'"+title.replaceAll("'","''")+"'!A1:Z500";const result=await api('/google-workspace/spreadsheets/'+encodeURIComponent(id)+'/values?range='+encodeURIComponent(range));const csv=(result.values||[]).map(row=>row.map(value=>'"'+String(value??'').replaceAll('"','""')+'"').join(',')).join('\r\n');if(!csv)throw Error('The selected worksheet has no rows.');await upload(new File([csv],`workers-${id.slice(0,10)}.csv`,{type:'text/csv'}))}catch(e){err(e.message)}finally{setSheetBusy(false)}
+  }
   return (
     <Modal title="Import workers" onClose={close}>
       <a href="/api/workforce/template" download>
         Download Excel template
       </a>
+      <div className="buttons"><Button disabled={busy||sheetBusy} onClick={loadSheets}>{sheetBusy?'Loading Google Sheets…':'Import workers from Google Sheets'}</Button></div>
+      {sheets.length>0&&<div className="google-source-picker"><Field label="Spreadsheet"><select value={sheetId} onChange={e=>chooseSheet(e.target.value)}>{sheets.map(file=><option key={file.id} value={file.id}>{file.name}</option>)}</select></Field><Field label="Worksheet"><select value={tab} onChange={e=>chooseTab(sheetId,e.target.value)}>{tabs.map(sheet=><option key={sheet.id} value={sheet.title}>{sheet.title}</option>)}</select></Field><small>Selected rows use the existing worker validation and editable preview before import.</small></div>}
       <div
         className="uploadbox"
         onDragOver={(e) => e.preventDefault()}

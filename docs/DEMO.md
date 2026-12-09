@@ -9,3 +9,7 @@ Explore Overview, Receivables, Inbox, Recovery, Workforce, Tasks, Attendance, Pa
 All demo buyers, workers, invoices, conversations, payroll, attendance, cash inputs and activity are fictional and generated per session. Synthetic settlements use isolated Demo/Test ledger rows and never contribute to live totals. Demo integrations are redacted and disabled. Gmail, WhatsApp Web/Chromium, Meta Cloud, Gemini and Razorpay service boundaries reject demo sends, connections and provider calls. Background jobs exclude demo businesses, and demo uploads, outbound communication, real GPS confirmation and real payment transactions are not available.
 
 For a reproducible QA walkthrough, use a schema ending in `_qa` or `_test`, run `npm run db:qa`, then the existing integration/browser/accessibility commands. Do not point evaluation at the owner’s business schema or publish provider credentials. The tracked synthetic invoice and worker fixtures remain available under `frontend/public/samples/` for local import testing outside Demo Mode.
+
+### Current verification status
+
+The browser test contains assertions for Demo entry, isolation, workflow, reset, exit and session restoration. The latest local attempt could not enter Demo Mode because its isolated QA MySQL connection timed out at `127.0.0.1:3306`; the end-to-end demo is not claimed as freshly verified for the current checkout. Run the commands in [Testing](TESTING.md) after starting MySQL.

@@ -13,7 +13,6 @@ The previous sidebar repeated local navigation. Settings showed multiple categor
 
 The original build passed. Unit tests passed 31/31 and integration tests passed 43/43 against duespilot_ui_qa. Browser baseline captures cover 14 destinations.
 
-
 ## Redesign implementation & final verification
 
 - **Navigation & shell (`frontend/src/Workspace.jsx`, `main.jsx`, `design.css`):** Replaced the 5-group multi-row sidebar with a clean 6-item primary rail (`Overview`, `Receivables`, `Workforce`, `AI Copilot`, `Business Insights`, `Settings`), persistent top breadcrumb + `Ask Copilot` bar, grouped in-page section tabs (`Invoices | Inbox | Recovery`, `Workers | Tasks | Attendance | Payroll | Notifications`, `Cash Flow | Reports | Impact | Activity`, `General | Integrations | Automation | Attendance | Owner Access | Reports | Account`), and a mobile `<dialog>` navigation drawer.
@@ -27,3 +26,7 @@ The original build passed. Unit tests passed 31/31 and integration tests passed 
   - `node tests/ui-redesign.js after` (`duespilot_ui_qa`): Passed all 21 routes (`overview`, `invoices`, `inbox`, `recovery`, `workforce/{workers,tasks,attendance,payroll,notifications}`, `copilot`, `cash-flow`, `reports`, `activity`, `impact`, `settings{,/integrations,/automation,/attendance,/owner,/reports,/account}`), 6 `.dp-nav` links, active link count `=== 1`, browser back/forward/reload, and zero horizontal overflow across `1440`, `1280`, `1024`, `768`, and `390`px viewports.
   - `npm run test:mail`: Verified `SMTP Connected` and `IMAP Connected`.
   - Isolated QA fixture workspace verified intact. Private invoice, worker and WhatsApp identifiers are redacted.
+
+## Current accessibility and responsive verification status — 2026-12-09
+
+The built landing/signup UI was rechecked with Playwright: zero axe violations or incomplete checks, no page errors, working signup link and mobile navigation, and no overflow at nine widths from 320 to 1920 px. This pass corrected the preview heading-level skip, four confirmed contrast pairs, and a wrapping/clipped mobile header. Protected workspace routes, dialogs and full-app keyboard/responsive checks still require isolated MySQL; their presence in the suite is not evidence of a passing run. See `docs/EVALUATION_EVIDENCE.md` for the current verification boundary.
