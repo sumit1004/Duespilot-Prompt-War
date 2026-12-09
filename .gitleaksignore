@@ -1,0 +1,11 @@
+# Reviewed synthetic QA credentials from initial commit.
+# Signup fixtures use generated example.invalid accounts.
+# Razorpay fixtures use an injected mock provider.
+# Only these specific historical false positives are acknowledged.
+
+02bd07e583c0cfef1707e1128f6fc3a319802e75:tests/upload.integration.js:generic-api-key:34
+02bd07e583c0cfef1707e1128f6fc3a319802e75:tests/integration.js:generic-api-key:35
+02bd07e583c0cfef1707e1128f6fc3a319802e75:tests/integration.js:generic-api-key:330
+02bd07e583c0cfef1707e1128f6fc3a319802e75:tests/razorpay.integration.js:generic-api-key:41
+02bd07e583c0cfef1707e1128f6fc3a319802e75:tests/razorpay.integration.js:generic-api-key:221
+02bd07e583c0cfef1707e1128f6fc3a319802e75:tests/razorpay.integration.js:generic-api-key:225
