@@ -194,10 +194,11 @@ test('Razorpay end-to-end payment links, webhooks, refunds, disputes, mail, and 
 
     env.RAZORPAY_ENABLED = 'false'
     env.RAZORPAY_MODE = 'test'
+    // Start unconfigured; later assertions deliberately exercise partial configuration.
     env.RAZORPAY_KEY_ID = ''
-    env.RAZORPAY_KEY_SECRET = mockSecret()
+    env.RAZORPAY_KEY_SECRET = ''
     env.RAZORPAY_WEBHOOK_ENABLED = 'true'
-    env.RAZORPAY_WEBHOOK_SECRET = mockSecret()
+    env.RAZORPAY_WEBHOOK_SECRET = ''
     env.RAZORPAY_POLLING_ENABLED = 'true'
     env.RAZORPAY_RECONCILIATION_INTERVAL_SECONDS = '15'
     env.RAZORPAY_WORKSPACE_ID = String(bAuth)
@@ -230,7 +231,8 @@ test('Razorpay end-to-end payment links, webhooks, refunds, disputes, mail, and 
       assert.equal(failedTest.status, 200)
       assert.equal(failedTest.body.ok, false)
       assert.equal(failedTest.body.settings.status, 'Connection error')
-      assert.equal(failedTest.body.error.includes('secret_qa_key_xyz987'), false)
+      assert.equal(failedTest.body.error.includes(env.RAZORPAY_KEY_SECRET), false)
+      assert.equal(failedTest.body.error.includes('[redacted]'), true)
 
       state.failList = false
       await call(cAuth, 'patch', '/settings/payments', { autoAcknowledgePayment: false })
@@ -805,7 +807,7 @@ test('Razorpay end-to-end payment links, webhooks, refunds, disputes, mail, and 
 
     await t.test('webhook-disabled localhost API polling reconciliation and payment-link agent enforcement', async () => {
       env.RAZORPAY_WEBHOOK_ENABLED = 'false'
-      env.RAZORPAY_WEBHOOK_SECRET = mockSecret()
+      env.RAZORPAY_WEBHOOK_SECRET = ''
       env.RAZORPAY_POLLING_ENABLED = 'true'
 
       const cfgView = await call(cAuth, 'get', '/settings/payments')
