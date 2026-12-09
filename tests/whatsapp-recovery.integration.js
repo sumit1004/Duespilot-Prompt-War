@@ -399,23 +399,39 @@ test('End-to-end two-way WhatsApp buyer recovery, Razorpay settlement, multi-cha
     assert.match(sentReminder.caption || '', /https:\/\/rzp\.io\/rzp\//)
 
     // Confirm Submitted first, then ack progression Sent -> Delivered -> Read
-    let mailOut = await one('SELECT * FROM emails WHERE business_id=? AND invoice_id=? AND direction="Outgoing" ORDER BY id DESC LIMIT 1', [b, invId1])
+    const mailOut = await one(
+      "SELECT id, provider_status FROM emails WHERE business_id=? AND invoice_id=? AND direction='Outgoing' AND message_id=? AND approval_id=?",
+      [b, invId1, 'wa:' + sentReminder.id, pendingDraft.id],
+    )
+    assert.ok(mailOut, 'The outgoing WhatsApp message is linked to the approved draft')
     assert.equal(mailOut.provider_status, 'Submitted')
+    const readAckStatus = () =>
+      one(
+        `SELECT e.provider_status, a.provider_status AS approval_status
+         FROM emails e JOIN approvals a ON a.id=e.approval_id AND a.business_id=e.business_id
+         WHERE e.id=? AND e.business_id=? AND a.id=?`,
+        [mailOut.id, b, pendingDraft.id],
+      )
+    assert.equal((await readAckStatus()).approval_status, 'Submitted')
 
-    client1.emit('message_ack', { id: { _serialized: sentReminder.id } }, 1)
-    await new Promise((r) => setTimeout(r, 25))
-    mailOut = await one('SELECT * FROM emails WHERE id=?', [mailOut.id])
-    assert.equal(mailOut.provider_status, 'Sent')
-
-    client1.emit('message_ack', { id: { _serialized: sentReminder.id } }, 2)
-    await new Promise((r) => setTimeout(r, 25))
-    mailOut = await one('SELECT * FROM emails WHERE id=?', [mailOut.id])
-    assert.equal(mailOut.provider_status, 'Delivered')
-
-    client1.emit('message_ack', { id: { _serialized: sentReminder.id } }, 3)
-    await new Promise((r) => setTimeout(r, 25))
-    mailOut = await one('SELECT * FROM emails WHERE id=?', [mailOut.id])
-    assert.equal(mailOut.provider_status, 'Read')
+    for (const [ack, expected] of [
+      [1, 'Sent'],
+      [2, 'Delivered'],
+      [3, 'Read'],
+    ]) {
+      client1.emit('message_ack', { id: { _serialized: sentReminder.id } }, ack)
+      let last
+      const persisted = await waitFor(async () => {
+        last = await readAckStatus()
+        return last?.provider_status === expected && last.approval_status === expected ? last : null
+      })
+      assert.ok(
+        persisted,
+        `Timed out waiting for ${expected} in workspace ${b} (email ${mailOut.id}, approval ${pendingDraft.id}). Last statuses: email=${last?.provider_status}, approval=${last?.approval_status}`,
+      )
+      assert.equal(persisted.provider_status, expected)
+      assert.equal(persisted.approval_status, expected)
+    }
 
     // 5. Filtering & Deduplication & Isolation tests (Test #4, #5, #6, #25)
     // Unknown number ignored cleanly
