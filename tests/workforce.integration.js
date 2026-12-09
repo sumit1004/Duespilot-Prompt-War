@@ -58,6 +58,18 @@ test('Workforce owner workflows in isolated MySQL workspaces', async (t) => {
         'SELECT state,body FROM workforce_notification_recipients WHERE business_id=? AND notification_id=? ORDER BY id',
         [a.b, id],
       )
+    const waitForState = async (id, expected, timeoutMs = 5000) => {
+      const deadline = Date.now() + timeoutMs
+      let observed = []
+      while (Date.now() < deadline) {
+        observed = await states(id)
+        if (observed[0]?.state === expected) return observed
+        await new Promise((resolve) => setTimeout(resolve, 25))
+      }
+      assert.fail(
+        `Timed out after ${timeoutMs}ms waiting for notification ${id} to reach ${expected}; last state=${observed[0]?.state || 'missing'}`,
+      )
+    }
     const compose = (ids, more = {}) => ({
       title: 'QA meeting',
       template: 'meeting',
@@ -489,7 +501,7 @@ test('Workforce owner workflows in isolated MySQL workspaces', async (t) => {
       'WhatsApp Web QR session lifecycle, attachments, individual/multi send, ack statuses, pause/resume & isolation',
       async () => {
         const { EventEmitter } = await import('node:events')
-        const { setWhatsAppWebFactory, getSessionStatus, setRetryDelaysForTest, initSession } = await import(
+        const { setWhatsAppWebFactory, getSessionStatus, setRetryDelaysForTest, initSession, registerAckHandler } = await import(
           '../backend/workforce/whatsappWeb.js'
         )
         const { reconcilePausedWhatsAppJobs } = await import('../backend/workforce/service.js')
@@ -499,6 +511,27 @@ test('Workforce owner workflows in isolated MySQL workspaces', async (t) => {
 
         const clients = new Map()
         const sentMessages = []
+        const processedAcks = new Map()
+        const removeAckObserver = registerAckHandler(({ messageId, ack }) => {
+          const key = `${messageId}:${ack}`
+          processedAcks.set(key, (processedAcks.get(key) || 0) + 1)
+        })
+        const waitForAck = async (messageId, ack, targetCount) => {
+          const key = `${messageId}:${ack}`
+          const deadline = Date.now() + 5000
+          while (Date.now() < deadline) {
+            if ((processedAcks.get(key) || 0) >= targetCount) return
+            await new Promise((resolve) => setTimeout(resolve, 25))
+          }
+          assert.fail(`Timed out waiting for ack ${ack} on message ${messageId} to finish persistence`)
+        }
+        const emitAckAndWait = async (client, messageId, ack, notificationId, expected) => {
+          const key = `${messageId}:${ack}`
+          const targetCount = (processedAcks.get(key) || 0) + 1
+          client.emit('message_ack', { id: { _serialized: messageId } }, ack)
+          await waitForAck(messageId, ack, targetCount)
+          await waitForState(notificationId, expected)
+        }
         setWhatsAppWebFactory((bid) => {
           const client = new EventEmitter()
           client.info = { pushname: 'Owner Test Phone', wid: { user: '919876543210' } }
@@ -616,15 +649,26 @@ test('Workforce owner workflows in isolated MySQL workspaces', async (t) => {
           // 6. Real message_ack updates Submitted -> Sent -> Delivered -> Read
           const firstMsgId = sentMessages[0].msgId
           assert.equal((await states(camp1.id))[0].state, 'Submitted')
-          cli.emit('message_ack', { id: { _serialized: firstMsgId } }, 1)
-          await new Promise((r) => setTimeout(r, 30))
-          assert.equal((await states(camp1.id))[0].state, 'Sent')
-          cli.emit('message_ack', { id: { _serialized: firstMsgId } }, 2)
-          await new Promise((r) => setTimeout(r, 30))
-          assert.equal((await states(camp1.id))[0].state, 'Delivered')
-          cli.emit('message_ack', { id: { _serialized: firstMsgId } }, 3)
-          await new Promise((r) => setTimeout(r, 30))
+          await emitAckAndWait(cli, firstMsgId, 1, camp1.id, 'Sent')
+          await emitAckAndWait(cli, firstMsgId, 2, camp1.id, 'Delivered')
+          await emitAckAndWait(cli, firstMsgId, 3, camp1.id, 'Read')
+
+          // Duplicate and delayed lower acknowledgements cannot regress a Read receipt.
+          await emitAckAndWait(cli, firstMsgId, 3, camp1.id, 'Read')
+          setTimeout(() => cli.emit('message_ack', { id: { _serialized: firstMsgId } }, 1), 100)
+          await waitForAck(firstMsgId, 1, 2)
           assert.equal((await states(camp1.id))[0].state, 'Read')
+
+          // Higher then lower acknowledgements must preserve the highest receipt state.
+          const outOfOrderMsgId = sentMessages[1].msgId
+          assert.equal((await states(camp2.id))[0].state, 'Submitted')
+          cli.emit('message_ack', { id: { _serialized: outOfOrderMsgId } }, 3)
+          cli.emit('message_ack', { id: { _serialized: outOfOrderMsgId } }, 1)
+          cli.emit('message_ack', { id: { _serialized: outOfOrderMsgId } }, 2)
+          await waitForAck(outOfOrderMsgId, 3, 1)
+          await waitForAck(outOfOrderMsgId, 1, 1)
+          await waitForAck(outOfOrderMsgId, 2, 1)
+          assert.equal((await states(camp2.id))[0].state, 'Read')
 
           // 7. Disconnect pauses queued jobs, and reconnect resumes non-expired jobs cleanly
           const campPaused = await post('/notifications', compose([w.id], { channel: 'whatsapp_web' }))
@@ -736,6 +780,7 @@ test('Workforce owner workflows in isolated MySQL workspaces', async (t) => {
           releaseSlowInit?.()
           await post('/whatsapp/disconnect', {}, 200)
         } finally {
+          removeAckObserver()
           setRetryDelaysForTest(null)
           setWhatsAppWebFactory(null)
         }

@@ -20,6 +20,7 @@ const SESSION_ROOT = path.resolve(
 const sessions = new Map()
 const incomingHandlers = new Set()
 const ackHandlers = new Set()
+const messageAckQueues = new Map()
 let customClientFactory = null
 
 installFramenavigatedGuard(Client)
@@ -219,7 +220,19 @@ async function applyMessageAck(businessId, messageId, ack) {
      SET r.state=?${extra}
      WHERE n.channel='whatsapp_web' AND r.business_id=? AND r.provider_id=? AND r.state IN (${allowedPrev})`,
     [nextState, businessId, String(messageId)],
-  ).catch(() => {})
+  )
+}
+
+async function enqueueMessageAck(businessId, messageId, ack) {
+  const key = `${businessId}:${messageId}`
+  const previous = messageAckQueues.get(key) || Promise.resolve()
+  const current = previous.catch(() => {}).then(() => applyMessageAck(businessId, messageId, ack))
+  messageAckQueues.set(key, current)
+  try {
+    await current
+  } finally {
+    if (messageAckQueues.get(key) === current) messageAckQueues.delete(key)
+  }
 }
 
 function buildStatusView(entry, dbRow = null) {
@@ -582,14 +595,20 @@ function attachClientListeners(entry, client, b) {
     })
   })
 
-  client.on('message_ack', async (msg, ack) => {
+  client.on('message_ack', (msg, ack) => {
     const msgId = msg?.id?._serialized || msg?.id?.id
-    await applyMessageAck(b, msgId, ack)
-    for (const fn of ackHandlers) {
+    void (async () => {
       try {
-        await fn({ businessId: b, messageId: msgId, ack })
-      } catch {}
-    }
+        await enqueueMessageAck(b, msgId, ack)
+        for (const fn of ackHandlers) {
+          try {
+            await fn({ businessId: b, messageId: msgId, ack })
+          } catch {}
+        }
+      } catch (error) {
+        console.error('WhatsApp acknowledgement persistence failed', error?.code || 'unknown database error')
+      }
+    })()
   })
 
   client.on('message', async (msg) => {

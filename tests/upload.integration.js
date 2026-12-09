@@ -1,7 +1,7 @@
 // MySQL-backed API regression tests for universal multi-file invoice upload & confirmation.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { randomUUID } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
 import request from 'supertest'
 import * as XLSX from 'xlsx'
 import { createApp } from '../backend/server.js'
@@ -26,13 +26,14 @@ async function call(c, method, url, v) {
 }
 
 async function signup(c) {
+  const password = randomBytes(24).toString('hex')
   await call(c, 'get', '/auth/me')
   const data = {
     name: 'Upload Tester',
     business: 'Upload QA ' + randomUUID().slice(0, 6),
     email: randomUUID() + '@example.invalid',
-    password: 'Correct028465',
-    confirm: 'Correct028465',
+    password,
+    confirm: password,
   }
   const result = await call(c, 'post', '/auth/signup', data)
   assert.equal(result.status, 201, result.text)

@@ -27,7 +27,7 @@ Browser GPS is evidence for a location check and cannot prove physical presence 
 
 ## Secret handling
 
-Keep `backend/.env`, WhatsApp sessions, database backups and provider credentials outside Git. `.env.example` contains placeholders only. The December 2026 scan found six generic API-key-shaped strings in test fixtures. They are synthetic values used to test redaction and are not credentials. No key was found in the production bundle. Rotate any real credential if it is ever committed.
+Keep `backend/.env`, WhatsApp sessions, database backups and provider credentials outside Git. `.env.example` contains placeholders only. Review of Gitleaks run `48316111196` confirmed six `generic-api-key` findings in initial commit `02bd07e583c0cfef1707e1128f6fc3a319802e75`: four synthetic signup/password-change fixtures in `tests/upload.integration.js`, `tests/integration.js` and `tests/razorpay.integration.js`, plus two mocked Razorpay key/webhook secrets in `tests/razorpay.integration.js`. Their complete fingerprints alone are recorded in `.gitleaksignore`; no detection rule or directory is suppressed. Current password and provider-secret fixtures are generated with cryptographic randomness at runtime. Other findings remain actionable. No production credential was identified in these six reviewed matches. Rotate any real credential if one is ever committed.
 
 ## Reporting
 
@@ -35,4 +35,4 @@ Do not include buyer, worker, token, payment or provider credentials in issues. 
 
 ## Current verification boundary
 
-The current local offline suite passed its authentication, proxy, signed-payment, token-encryption and formula-injection regression cases. Current npm audit requests could not reach the registry, and the GitHub secret-history scan is configured but has not run. The tracked file list contains no `.env`, private-key, database-backup, or WhatsApp session paths. The new generated frontend marker scan passed on 9 assets and regression tests cover private-key/OAuth-token detection; these checks do not substitute for Gitleaks content/history scanning. Do not treat the historical December vulnerability count above as a fresh audit result.
+The current local offline suite passed its authentication, proxy, signed-payment, token-encryption and formula-injection regression cases. The latest Gitleaks run reported the six reviewed historical fixture matches; current fixtures are randomized and only their exact historical fingerprints are allowlisted. A post-change full-history Gitleaks run remains pending. The tracked file list contains no `.env`, private-key, database-backup, or WhatsApp session paths. The generated frontend marker scan passed on 9 assets and regression tests cover private-key/OAuth-token detection; these checks do not substitute for Gitleaks content/history scanning. Do not treat the historical December vulnerability count above as a fresh audit result.

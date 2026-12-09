@@ -1,7 +1,7 @@
 // Fixtures create unique, temporary businesses. Never send email or call Gemini.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { randomUUID } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
 import request from 'supertest'
 import bcrypt from 'bcryptjs'
 import { PDFParse } from 'pdf-parse'
@@ -27,13 +27,14 @@ async function call(c, method, url, v) {
   return r
 }
 async function signup(c) {
+  const password = randomBytes(24).toString('hex')
   await call(c, 'get', '/auth/me')
   const data = {
     name: 'Test Owner',
     business: 'Isolated QA',
     email: randomUUID() + '@example.invalid',
-    password: 'Correct028465',
-    confirm: 'Correct028465',
+    password,
+    confirm: password,
   }
   const result = await call(c, 'post', '/auth/signup', data)
   assert.equal(result.status, 201, result.text)
@@ -327,7 +328,7 @@ test('MySQL-backed workspace lifecycle', async (t) => {
       await call(otherDemo, 'post', '/demo/exit', {})
     })
     await t.test('password change and session logout/login', async () => {
-      const newPassword = 'Replaced318407'
+      const newPassword = randomBytes(24).toString('hex')
       assert.equal(
         (
           await call(c, 'post', '/auth/change-password', {

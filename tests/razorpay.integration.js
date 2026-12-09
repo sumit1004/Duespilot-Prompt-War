@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createHmac, randomUUID } from 'node:crypto'
+import { createHmac, randomBytes, randomUUID } from 'node:crypto'
 import request from 'supertest'
 import { PDFParse } from 'pdf-parse'
 import { createApp } from '../backend/server.js'
@@ -22,6 +22,7 @@ if (!/_(qa|test)$/.test(process.env.DB_NAME || '')) {
 
 const app = createApp()
 const owners = []
+const mockSecret = () => randomBytes(32).toString('hex')
 const newClient = () => ({ http: request.agent(app), csrf: '' })
 
 async function call(c, method, url, v) {
@@ -33,13 +34,14 @@ async function call(c, method, url, v) {
 }
 
 async function signup(c, name = 'Razorpay QA Biz') {
+  const password = randomBytes(24).toString('hex')
   await call(c, 'get', '/auth/me')
   const data = {
     name: 'QA Owner',
     business: name,
     email: randomUUID() + '@example.invalid',
-    password: 'Correct028465',
-    confirm: 'Correct028465',
+    password,
+    confirm: password,
   }
   const result = await call(c, 'post', '/auth/signup', data)
   assert.equal(result.status, 201, result.text)
@@ -193,9 +195,9 @@ test('Razorpay end-to-end payment links, webhooks, refunds, disputes, mail, and 
     env.RAZORPAY_ENABLED = 'false'
     env.RAZORPAY_MODE = 'test'
     env.RAZORPAY_KEY_ID = ''
-    env.RAZORPAY_KEY_SECRET = ''
+    env.RAZORPAY_KEY_SECRET = mockSecret()
     env.RAZORPAY_WEBHOOK_ENABLED = 'true'
-    env.RAZORPAY_WEBHOOK_SECRET = ''
+    env.RAZORPAY_WEBHOOK_SECRET = mockSecret()
     env.RAZORPAY_POLLING_ENABLED = 'true'
     env.RAZORPAY_RECONCILIATION_INTERVAL_SECONDS = '15'
     env.RAZORPAY_WORKSPACE_ID = String(bAuth)
@@ -218,11 +220,11 @@ test('Razorpay end-to-end payment links, webhooks, refunds, disputes, mail, and 
 
       env.RAZORPAY_ENABLED = 'true'
       env.RAZORPAY_KEY_ID = 'rzp_test_qaKey12345678'
-      env.RAZORPAY_KEY_SECRET = 'secret_qa_key_xyz987'
+      env.RAZORPAY_KEY_SECRET = mockSecret()
       const sInc = await call(cAuth, 'get', '/settings/payments')
       assert.equal(sInc.body.status, 'Configuration incomplete')
 
-      env.RAZORPAY_WEBHOOK_SECRET = 'whsec_qa_secret_456'
+      env.RAZORPAY_WEBHOOK_SECRET = mockSecret()
       state.failList = true
       const failedTest = await call(cAuth, 'post', '/settings/payments/test-connection', {})
       assert.equal(failedTest.status, 200)
@@ -803,7 +805,7 @@ test('Razorpay end-to-end payment links, webhooks, refunds, disputes, mail, and 
 
     await t.test('webhook-disabled localhost API polling reconciliation and payment-link agent enforcement', async () => {
       env.RAZORPAY_WEBHOOK_ENABLED = 'false'
-      env.RAZORPAY_WEBHOOK_SECRET = ''
+      env.RAZORPAY_WEBHOOK_SECRET = mockSecret()
       env.RAZORPAY_POLLING_ENABLED = 'true'
 
       const cfgView = await call(cAuth, 'get', '/settings/payments')
