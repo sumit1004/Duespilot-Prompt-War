@@ -1,13 +1,48 @@
 import assert from 'node:assert/strict'
-import { randomUUID } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
+import { setTimeout as delay } from 'node:timers/promises'
 import test, { after } from 'node:test'
-import { one, pool, query, tx } from '../backend/db.js'
+import cron from 'node-cron'
+import request from 'supertest'
+import { env, one, pool, query, tx } from '../backend/db.js'
 import { shiftDate, today } from '../backend/domain.js'
-import { processDue } from '../backend/jobs.js'
+import { processDue, startJobs } from '../backend/jobs.js'
+import { recordPayment } from '../backend/ledger.js'
+import { getPollingWorkerState, setRazorpayClientFactory } from '../backend/razorpay.js'
+import { createApp } from '../backend/server.js'
 import { initialize } from '../backend/scripts/init.js'
 import { workspace } from '../backend/workspace.js'
 
 after(() => pool.end())
+
+test('liveness remains available during a database outage and readiness recovers', async (t) => {
+  const http = request(createApp())
+  const execute = pool.execute.bind(pool)
+  let available = true
+  t.mock.method(pool, 'execute', (sql, ...args) => {
+    if (sql === 'SELECT 1' && !available) {
+      return Promise.reject(
+        Object.assign(new Error('Private synthetic database detail'), { code: 'ETIMEDOUT' }),
+      )
+    }
+    return execute(sql, ...args)
+  })
+  const ready = () => http.get('/health/ready')
+  assert.deepEqual((await ready()).body, { status: 'ready', database: 'connected' })
+  available = false
+  const live = await http.get('/health/live')
+  assert.equal(live.status, 200)
+  assert.deepEqual(live.body, { status: 'up' })
+  const failed = await ready()
+  assert.equal(failed.status, 500)
+  assert.equal(failed.body.error, 'Request failed. Check the database connection.')
+  const attendance = await http.get('/health/attendance')
+  assert.equal(attendance.status, 503)
+  assert.equal(attendance.body.status, 'unavailable')
+  available = true
+  assert.equal((await ready()).status, 200)
+  assert.equal((await http.get('/health/attendance')).body.status, 'ok')
+})
 
 async function fixture(t) {
   const owner = await tx((db) =>
@@ -71,6 +106,159 @@ test('running the initializer twice preserves synthetic workspace data, schema a
   }
 })
 
+function captureSchedule(t) {
+  let tick
+  const stop = t.mock.fn()
+  t.mock.method(cron, 'schedule', (_expression, callback) => {
+    tick = callback
+    return { stop }
+  })
+  return { tick: () => tick(), stop }
+}
+
+function enableFixturePolling(t, businessId) {
+  const values = {
+    RAZORPAY_ENABLED: 'true',
+    RAZORPAY_WORKSPACE_ID: String(businessId),
+    RAZORPAY_KEY_ID: 'rzp_test_' + randomBytes(8).toString('hex'),
+    RAZORPAY_KEY_SECRET: randomBytes(24).toString('hex'),
+    RAZORPAY_POLLING_ENABLED: 'true',
+    RAZORPAY_RECONCILIATION_INTERVAL_SECONDS: '11',
+  }
+  const original = Object.fromEntries(Object.keys(values).map((key) => [key, env[key]]))
+  Object.assign(env, values)
+  t.after(() => {
+    for (const [key, value] of Object.entries(original)) {
+      if (value === undefined) delete env[key]
+      else env[key] = value
+    }
+    setRazorpayClientFactory(null)
+  })
+}
+
+async function waitFor(predicate) {
+  const deadline = Date.now() + 3000
+  while (Date.now() < deadline) {
+    if (await predicate()) return
+    await delay(20)
+  }
+  assert.fail('Timed out waiting for scheduler state: ' + JSON.stringify(getPollingWorkerState()))
+}
+
+test('immediate scheduler shutdown prevents delayed payment timer registration', async (t) => {
+  const owner = await fixture(t)
+  const schedule = captureSchedule(t)
+  enableFixturePolling(t, owner.b)
+  setRazorpayClientFactory(() => assert.fail('Payment client initialized after shutdown'))
+  const registered = []
+  const setInterval = globalThis.setInterval
+  t.mock.method(globalThis, 'setInterval', (callback, ms, ...args) => {
+    if (ms === 11000) {
+      registered.push(ms)
+      // A leaked timer is visible to this assertion without running it.
+      return null
+    }
+    return setInterval(callback, ms, ...args)
+  })
+  const setTimeout = globalThis.setTimeout
+  t.mock.method(globalThis, 'setTimeout', (callback, ms, ...args) => {
+    if (ms === 1500) {
+      registered.push(ms)
+      return null
+    }
+    return setTimeout(callback, ms, ...args)
+  })
+  await startJobs().stop()
+  assert.equal(schedule.stop.mock.callCount(), 1)
+  assert.deepEqual(registered, [])
+  assert.equal(getPollingWorkerState().running, false)
+})
+
+test(
+  'payment polling retries a failed cycle, prevents overlap and drains before shutdown',
+  { timeout: 10000 },
+  async (t) => {
+    const owner = await fixture(t)
+    const other = await fixture(t)
+    const schedule = captureSchedule(t)
+    enableFixturePolling(t, owner.b)
+    const secondPoll = Promise.withResolvers()
+    const releasePoll = Promise.withResolvers()
+    let attempts = 0
+    const execute = pool.execute.bind(pool)
+    t.mock.method(pool, 'execute', async (sql, args) => {
+      if (sql === 'SELECT id FROM businesses WHERE id=? AND demo=0' && args[0] === owner.b) {
+        attempts++
+        if (attempts === 1)
+          throw new Error('Synthetic database interruption ' + env.RAZORPAY_KEY_SECRET)
+        if (attempts === 2) {
+          secondPoll.resolve()
+          await releasePoll.promise
+        }
+      }
+      return execute(sql, args)
+    })
+    let recurringPoll
+    const setInterval = globalThis.setInterval
+    t.mock.method(globalThis, 'setInterval', (callback, ms, ...args) => {
+      if (ms === 11000) {
+        recurringPoll = callback
+        return null
+      }
+      return setInterval(callback, ms, ...args)
+    })
+    let clients = 0
+    setRazorpayClientFactory(() => {
+      clients++
+      return {}
+    })
+    const jobs = startJobs()
+    try {
+      await waitFor(
+        () => getPollingWorkerState().lastError === 'Synthetic database interruption [redacted]',
+      )
+      assert.equal(getPollingWorkerState().activePoll, false)
+      recurringPoll()
+      await secondPoll.promise
+      assert.equal(getPollingWorkerState().activePoll, true)
+      recurringPoll()
+      assert.equal(attempts, 2)
+      let stopped = false
+      const shutdown = jobs.stop().then(() => {
+        stopped = true
+      })
+      // Allow shutdown to reach cron.stop before inspecting the still blocked poll.
+      await waitFor(() => schedule.stop.mock.callCount() === 1)
+      assert.equal(stopped, false)
+      recurringPoll()
+      releasePoll.resolve()
+      await shutdown
+      const finalState = getPollingWorkerState()
+      assert.equal(finalState.running, false)
+      assert.equal(finalState.activePoll, false)
+      assert.equal(finalState.nextTickAt, null)
+      assert.equal(finalState.lastError, '')
+      assert.equal(clients, 1)
+      assert.equal(
+        (await one('SELECT polling_status FROM payment_settings WHERE business_id=?', [owner.b]))
+          .polling_status,
+        'Active',
+      )
+      assert.equal(
+        (
+          await one('SELECT last_poll_attempt_at FROM payment_settings WHERE business_id=?', [
+            other.b,
+          ])
+        ).last_poll_attempt_at,
+        null,
+      )
+    } finally {
+      releasePoll.resolve()
+      await jobs.stop()
+    }
+  },
+)
+
 test('scheduled recovery persists eligibility and missed promises without duplicate execution', async (t) => {
   const owner = await fixture(t)
   const due = today()
@@ -131,5 +319,135 @@ test('scheduled recovery persists eligibility and missed promises without duplic
   assert.deepEqual(
     await query('SELECT invoice_id,trigger_name FROM agent_runs WHERE business_id=?', [owner.b]),
     [{ invoice_id: eligible, trigger_name: 'Scheduled' }],
+  )
+})
+
+test(
+  'a recovery tick marks interrupted analysis for review once and rejects overlap',
+  { timeout: 10000 },
+  async (t) => {
+    const owner = await fixture(t)
+    const schedule = captureSchedule(t)
+    const id = await invoice(owner, 'INTERRUPTED')
+    const mail = await query(
+      "INSERT INTO emails(business_id,invoice_id,direction,transport,address,subject,body,message_id,analysis) VALUES(?,?,'Incoming','Simulated','buyer@example.invalid','Buyer reply','I need more time',?,'Pending')",
+      [owner.b, id, randomUUID()],
+    )
+    await query(
+      "INSERT INTO agent_runs(business_id,invoice_id,trigger_name,state,email_id,updated_at) VALUES(?,?,'Reply','Running',?,DATE_SUB(UTC_TIMESTAMP(),INTERVAL 21 MINUTE))",
+      [owner.b, id, mail.insertId],
+    )
+
+    const scanning = Promise.withResolvers()
+    const release = Promise.withResolvers()
+    const execute = pool.execute.bind(pool)
+    let scans = 0
+    t.mock.method(pool, 'execute', async (sql, parameters) => {
+      if (sql.startsWith("UPDATE agent_runs SET state='Failed',summary='Interrupted run.")) {
+        scans++
+        if (scans === 1) {
+          scanning.resolve()
+          await release.promise
+        }
+      }
+      if (sql === 'SELECT id,mailbox,demo FROM businesses WHERE demo=0') {
+        return execute('SELECT id,mailbox,demo FROM businesses WHERE demo=0 AND id=?', [owner.b])
+      }
+      return execute(sql, parameters)
+    })
+    const jobs = startJobs()
+    try {
+      const first = schedule.tick()
+      await scanning.promise
+      await schedule.tick()
+      assert.equal(scans, 1)
+      release.resolve()
+      await first
+      await schedule.tick()
+      assert.equal(scans, 2)
+      assert.equal(
+        (await one('SELECT state FROM agent_runs WHERE email_id=?', [mail.insertId])).state,
+        'Failed',
+      )
+      assert.equal(
+        (await one('SELECT analysis FROM emails WHERE id=?', [mail.insertId])).analysis,
+        'Review',
+      )
+      assert.deepEqual(
+        await query('SELECT kind,state FROM followup_tasks WHERE business_id=? AND invoice_id=?', [
+          owner.b,
+          id,
+        ]),
+        [{ kind: 'Clarification', state: 'Pending' }],
+      )
+    } finally {
+      release.resolve()
+      await jobs.stop()
+    }
+    await schedule.tick()
+    assert.equal(scans, 2, 'a tick delivered after shutdown cannot start a scan')
+  },
+)
+
+test('rolling back a receipt restores the exact balance, commitment and audit trail', async (t) => {
+  const owner = await fixture(t)
+  const id = await invoice(owner, 'ROLLBACK')
+  await query(
+    'INSERT INTO payment_commitments(business_id,invoice_id,amount,promised_on) VALUES(?,?,?,?)',
+    [owner.b, id, '100.01', today()],
+  )
+  const payment = {
+    amount: '100.01',
+    confirmed: true,
+    paid_on: today(),
+    method: 'Bank transfer',
+    request_key: randomUUID(),
+    receipt: { name: 'receipt.pdf', mime: 'application/pdf', bytes: Buffer.from('%PDF-fixture') },
+  }
+  await assert.rejects(
+    tx(async (db) => {
+      const paid = await recordPayment(db, owner.b, id, payment)
+      assert.equal(paid.outstanding, '0.00')
+      throw Error('Synthetic transaction failure after receipt recording')
+    }),
+    /Synthetic transaction failure/,
+  )
+
+  const balance = await one(
+    'SELECT outstanding FROM live_invoice_balances WHERE business_id=? AND id=?',
+    [owner.b, id],
+  )
+  assert.equal(balance.outstanding, '100.01')
+  for (const table of ['payments', 'documents', 'agent_actions']) {
+    assert.equal(
+      (
+        await one('SELECT COUNT(*) n FROM ' + table + ' WHERE business_id=? AND invoice_id=?', [
+          owner.b,
+          id,
+        ])
+      ).n,
+      0,
+      table,
+    )
+  }
+  assert.equal(
+    (
+      await one('SELECT state FROM payment_commitments WHERE business_id=? AND invoice_id=?', [
+        owner.b,
+        id,
+      ])
+    ).state,
+    'Promised',
+  )
+  const retried = await tx((db) => recordPayment(db, owner.b, id, payment))
+  assert.equal(retried.outstanding, '0.00')
+  assert.equal(
+    (
+      await one('SELECT COUNT(*) n FROM payments WHERE business_id=? AND request_key=?', [
+        owner.b,
+        payment.request_key,
+      ])
+    ).n,
+    1,
   )
 })

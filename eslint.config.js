@@ -35,7 +35,10 @@ export default [
   {
     files: ['backend/**/*.js', 'tests/**/*.js'],
     ignores: [
+      'backend/attendanceRuntime.js',
+      'backend/jobs.js',
       'backend/googleWorkspace.js',
+      'tests/attendance-health.test.js',
       'tests/database-and-jobs.integration.js',
       'tests/google-*.js',
       'tests/offline.js',

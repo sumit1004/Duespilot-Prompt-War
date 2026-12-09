@@ -4,6 +4,7 @@ import dns, { promises as dnsPromises } from 'node:dns'
 import { env } from './db.js'
 
 const CACHE_TTL_MS = 10000
+const MAX_HEALTH_BODY_BYTES = 4096
 
 let customProbe = null
 let inflightRefresh = null
@@ -68,7 +69,10 @@ export function resetAttendanceRuntimeForTest() {
 }
 
 export function getAttendancePublicOrigin() {
-  return normalizeHttpsOrigin(runtimeState.publicOrigin) || normalizeHttpsOrigin(env.ATTENDANCE_PUBLIC_ORIGIN)
+  return (
+    normalizeHttpsOrigin(runtimeState.publicOrigin) ||
+    normalizeHttpsOrigin(env.ATTENDANCE_PUBLIC_ORIGIN)
+  )
 }
 
 export function applyAttendanceRuntimeIpc(msg = {}) {
@@ -152,7 +156,11 @@ export function createPublicFallbackLookup(hostname, addresses, family = 4) {
     }
     dns.lookup(host, opts, (err, address, fam) => {
       if (!err) return cb(null, address, fam)
-      if (err.code === 'ENOTFOUND' && fallbackAddr && String(host || '').toLowerCase() === targetHost) {
+      if (
+        err.code === 'ENOTFOUND' &&
+        fallbackAddr &&
+        String(host || '').toLowerCase() === targetHost
+      ) {
         if (opts && opts.all) return cb(null, [{ address: fallbackAddr, family }])
         return cb(null, fallbackAddr, family)
       }
@@ -170,33 +178,68 @@ function runHealthGet(parsed, timeoutMs, lookup) {
       resolve(out)
     }
     const client = parsed.protocol === 'https:' ? https : http
-    const reqOpts = { timeout: timeoutMs, ...(lookup ? { lookup } : {}) }
+    const reqOpts = { signal: AbortSignal.timeout(timeoutMs), ...(lookup ? { lookup } : {}) }
     const req = client.get(parsed, reqOpts, (res) => {
+      if (res.statusCode !== 200) {
+        done({
+          ok: false,
+          code: `HTTP_${res.statusCode}`,
+          error: `HTTP ${res.statusCode} from health endpoint.`,
+        })
+        res.destroy()
+        return
+      }
       let body = ''
+      let bytes = 0
+      res.on('error', () => {
+        done({
+          ok: false,
+          code: 'BAD_RESPONSE',
+          error: 'Attendance health response closed before completion.',
+        })
+      })
       res.on('data', (chunk) => {
+        bytes += chunk.length
+        if (bytes > MAX_HEALTH_BODY_BYTES) {
+          done({
+            ok: false,
+            code: 'BAD_RESPONSE',
+            error: 'Attendance health response is too large.',
+          })
+          res.destroy()
+          return
+        }
         body += chunk
       })
       res.on('end', () => {
-        if (res.statusCode !== 200) {
-          return done({ ok: false, code: `HTTP_${res.statusCode}`, error: `HTTP ${res.statusCode} from health endpoint.` })
-        }
         try {
           const data = JSON.parse(body)
           if (data?.status === 'ok' && data?.service === 'attendance-gateway') {
             return done({ ok: true, code: '', error: '' })
           }
-          return done({ ok: false, code: 'BAD_JSON', error: 'Unexpected health response from attendance endpoint.' })
+          return done({
+            ok: false,
+            code: 'BAD_JSON',
+            error: 'Unexpected health response from attendance endpoint.',
+          })
         } catch {
-          return done({ ok: false, code: 'BAD_JSON', error: 'Invalid JSON response from attendance endpoint.' })
+          return done({
+            ok: false,
+            code: 'BAD_JSON',
+            error: 'Invalid JSON response from attendance endpoint.',
+          })
         }
       })
     })
-    req.on('timeout', () => {
-      req.destroy()
-      done({ ok: false, code: 'TIMEOUT', error: 'Timed out contacting attendance health endpoint.' })
-    })
     req.on('error', (err) => {
       const code = err?.code || ''
+      if (code === 'ABORT_ERR') {
+        return done({
+          ok: false,
+          code: 'TIMEOUT',
+          error: 'Timed out contacting attendance health endpoint.',
+        })
+      }
       const msg =
         code === 'ENOTFOUND'
           ? 'Public attendance hostname failed DNS lookup (tunnel expired or disconnected).'
@@ -234,9 +277,10 @@ export function getAttendanceRuntimeSnapshot() {
 
   let gatewayStatus = 'offline'
   if (runtimeState.gatewayHealthy === true) gatewayStatus = 'online'
-  else if (mode === 'static-https' && runtimeState.tunnelConnected === true) gatewayStatus = 'online'
+  else if (mode === 'static-https' && runtimeState.tunnelConnected === true)
+    gatewayStatus = 'online'
 
-  let tunnelStatus = 'unconfigured'
+  let tunnelStatus
   if (!origin) {
     tunnelStatus = runtimeState.managedByLauncher ? 'reconnecting' : 'unconfigured'
   } else if (!quickTunnel) {
@@ -251,8 +295,8 @@ export function getAttendanceRuntimeSnapshot() {
 
   const mobileReady = Boolean(
     origin &&
-      runtimeState.tunnelConnected === true &&
-      (!quickTunnel || runtimeState.gatewayHealthy !== false),
+    runtimeState.tunnelConnected === true &&
+    (!quickTunnel || runtimeState.gatewayHealthy !== false),
   )
 
   return {
@@ -356,5 +400,7 @@ export async function verifyAttendanceReadyForLink() {
   if (runtimeState.managedByLauncher && runtimeState.tunnelConnected === false) {
     return getAttendanceRuntimeSnapshot()
   }
-  return refreshAttendanceRuntime({ force: !runtimeState.lastHealthyAt || runtimeState.tunnelConnected === false })
+  return refreshAttendanceRuntime({
+    force: !runtimeState.lastHealthyAt || runtimeState.tunnelConnected === false,
+  })
 }

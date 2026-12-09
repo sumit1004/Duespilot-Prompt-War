@@ -2,7 +2,7 @@
 
 **An autonomous receivables agent for Indian small-business owners.** DuesPilot follows up on overdue invoices, verifies payment outcomes and coordinates workforce tasks.
 
-[![Stable quality workflow](https://github.com/sumit1004/Duespilot-Prompt-War/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/sumit1004/Duespilot-Prompt-War/actions/runs/48363186466)
+[![Stable quality workflow](https://github.com/sumit1004/Duespilot-Prompt-War/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/sumit1004/Duespilot-Prompt-War/actions/runs/48376583635)
 
 [Try the application](https://duespilot.herositepro.com/) · [Interactive demo guide](docs/DEMO.md) · [Agent architecture](docs/AGENT_DESIGN.md) · [Security](SECURITY.md) · [Testing](docs/TESTING.md)
 
@@ -12,7 +12,7 @@
 
 The prototype uses Google Gemini for bounded reasoning, Google Antigravity for AI-assisted engineering, Gmail for buyer communication, and a MySQL-backed execution layer for persistent business state. The public demo uses synthetic records and simulated provider events, not real customer data or money.
 
-**Release status.** The stable source is tagged `v1.0.0-stable`. The hosted landing page and database readiness responded during read-only checks. Attendance readiness and organizer approval for the MilesWeb URL remain outstanding. For a two-minute walkthrough, select **Explore Demo**, select **Run Demo Workflow**, then review the invoice activity and simulated payment before exiting.
+**Release status.** The current verified release is tagged `v1.1.0-stable`. The previous release remains tagged `v1.0.0-stable`. The hosted landing page and database readiness responded during read-only checks. Attendance readiness and organizer approval for the MilesWeb URL remain outstanding. For a two-minute walkthrough, select **Explore Demo**, select **Run Demo Workflow**, then review the invoice activity and simulated payment before exiting.
 
 ## Contents
 
@@ -303,7 +303,7 @@ See [SECURITY.md](SECURITY.md), [agent design](docs/AGENT_DESIGN.md) and [requir
 
 ## Verification evidence
 
-The protected release is commit `cb1420ab9df3b0a62022db210595f07816ab5bd8` (`v1.0.0-stable`). It passed GitHub Actions runs [48361717545](https://github.com/sumit1004/Duespilot-Prompt-War/actions/runs/48361717545) and [48363186466](https://github.com/sumit1004/Duespilot-Prompt-War/actions/runs/48363186466) with 108 combined tests. The local candidate adds regression coverage for QA isolation, schema preservation, scheduled recovery, Google Workspace and Firebase sign-in.
+The protected release is commit `c8c52b704110a4c45a1b4e3398c4ab698bebf9f7` (`v1.1.0-stable`). Its [quality workflow](https://github.com/sumit1004/Duespilot-Prompt-War/actions/runs/48376583635) passed 115 combined tests. The local sprint covers scheduler shutdown, interrupted recovery, bounded attendance health checks and payment rollback.
 
 See [testing](docs/TESTING.md) for the exact commands, coverage and local candidate results. See [evaluation evidence](docs/EVALUATION_EVIDENCE.md) for the six evaluation criteria and evidence limits.
 

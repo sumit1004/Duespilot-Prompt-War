@@ -14,6 +14,30 @@ import {
 } from '../backend/normalize.js'
 import { renderEmailTemplate } from '../backend/templates.js'
 
+test('mail normalization keeps the active HTML reply and identifies automated senders', () => {
+  const normalized = normalizeEmailContent({
+    html: '<style>ignore style</style><p>Please resend &amp; reference the bill.</p><script>hidden script text</script><blockquote>Earlier payment request</blockquote>',
+  })
+  assert.equal(normalized.cleanText, 'Please resend & reference the bill.')
+  assert.equal(normalized.hasQuoted, false)
+  const signed = normalizeEmailContent({ body: 'Please send the invoice.\n--\nBuyer accounts' })
+  assert.equal(signed.cleanText, 'Please send the invoice.')
+  assert.equal(signed.quotedText, '--\nBuyer accounts')
+  assert.deepEqual(normalizeEmailContent(), { cleanText: '', quotedText: '', hasQuoted: false })
+  for (const [message, kind] of [
+    [{ headers: { 'Auto-Submitted': 'auto-generated' } }, 'auto_submitted'],
+    [{ headers: { 'List-ID': 'accounts.example.invalid' } }, 'mailing_list'],
+    [{ headers: { 'X-Autoreply': 'yes' } }, 'auto_reply'],
+    [{ address: 'mailer-daemon@example.invalid' }, 'bounce_sender'],
+    [{ subject: 'Delivery Status Notification' }, 'delivery_failure'],
+  ]) {
+    const result = detectAutomatedEmail(message)
+    assert.equal(result.automated, true)
+    assert.equal(result.kind, kind)
+  }
+  assert.equal(detectAutomatedEmail({ body: 'Please send a statement', headers: { 'Auto-Submitted': 'no' } }).automated, false)
+})
+
 test('AI model ID normalization and strict API identifier validation', () => {
   assert.equal(normalizeModelId('Gemini 3.5 Flash Lite'), 'gemini-3.5-flash-lite')
   assert.equal(normalizeModelId('models/gemini-3.5-flash-lite'), 'gemini-3.5-flash-lite')

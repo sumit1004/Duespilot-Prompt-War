@@ -52,53 +52,45 @@ export async function processDue(b) {
           )
           return
         }
-        if (i.pending || reminderBlock(i, s)) {
-          await query(
-            'UPDATE followup_tasks SET due=? WHERE business_id=? AND id=?',
-            [shiftDate(today(), 1), b, t.id],
-            db,
-          )
-          return
-        }
+        const eligible = !i.pending && !reminderBlock(i, s)
         await query(
           'UPDATE followup_tasks SET due=? WHERE business_id=? AND id=?',
           [shiftDate(today(), 1), b, t.id],
           db,
         )
-        return true
+        return eligible
       })
       if (decision) await runAgent(b, t.invoice_id, 'Scheduled').catch(() => {})
     }
   })
 }
 export function startJobs() {
-  let running = false
-  let razorpayPollRunning = false
+  let recoveryRun
+  let paymentRun
+  let shutdown
   let pollTimer = null
   let initialPollTimeout = null
   const seconds = Math.max(5, Math.min(59, Number(env.EMAIL_SYNC_INTERVAL_SECONDS) || 30))
 
-  async function runRazorpayPollCycle() {
-    if (razorpayPollRunning) return
+  const razorpayModule = import('./razorpay.js').catch(() => null)
+
+  async function runRazorpayPollCycle(razorpay) {
     const {
       readRazorpayConfig,
       reconcilePendingPayments,
       processPendingPaymentAi,
       updatePollingWorkerState,
-    } = await import('./razorpay.js')
+      sanitizeError,
+    } = razorpay
     const rzpCfg = readRazorpayConfig()
     if (!rzpCfg.enabled || !rzpCfg.pollingEnabled) {
       updatePollingWorkerState({ running: false, activePoll: false, nextTickAt: null })
       return
     }
-    razorpayPollRunning = true
     const nowIso = new Date().toISOString().slice(0, 19).replace('T', ' ')
     updatePollingWorkerState({ activePoll: true, lastTickAt: nowIso })
     try {
-      const biz = await one(
-        'SELECT id FROM businesses WHERE id=? AND demo=0',
-        [rzpCfg.workspaceId],
-      )
+      const biz = await one('SELECT id FROM businesses WHERE id=? AND demo=0', [rzpCfg.workspaceId])
       if (biz) {
         await reconcilePendingPayments(biz.id)
         await processPendingPaymentAi(biz.id).catch(() => {})
@@ -116,15 +108,15 @@ export function startJobs() {
     } catch (err) {
       updatePollingWorkerState({
         activePoll: false,
-        lastError: err?.message || 'Razorpay polling error',
+        lastError: sanitizeError(err, rzpCfg),
       })
-    } finally {
-      razorpayPollRunning = false
     }
   }
 
-  import('./razorpay.js')
-    .then(({ readRazorpayConfig, updatePollingWorkerState }) => {
+  razorpayModule
+    .then((razorpay) => {
+      if (shutdown || !razorpay) return
+      const { readRazorpayConfig, updatePollingWorkerState } = razorpay
       const rzpCfg = readRazorpayConfig()
       if (rzpCfg.enabled && rzpCfg.pollingEnabled) {
         const intervalMs = Math.max(10, rzpCfg.reconcileIntervalSeconds) * 1000
@@ -133,19 +125,19 @@ export function startJobs() {
           startedAt: new Date().toISOString().slice(0, 19).replace('T', ' '),
           nextTickAt: new Date(Date.now() + 1500).toISOString().slice(0, 19).replace('T', ' '),
         })
-        initialPollTimeout = setTimeout(() => {
-          void runRazorpayPollCycle()
-        }, 1500)
-        pollTimer = setInterval(() => {
-          void runRazorpayPollCycle()
-        }, intervalMs)
+        const poll = () => {
+          if (shutdown || paymentRun) return
+          paymentRun = runRazorpayPollCycle(razorpay).finally(() => {
+            paymentRun = null
+          })
+        }
+        initialPollTimeout = setTimeout(poll, 1500)
+        pollTimer = setInterval(poll, intervalMs)
       }
     })
     .catch(() => {})
 
-  const job = cron.schedule('*/' + seconds + ' * * * * *', async () => {
-    if (running) return
-    running = true
+  async function runRecoveryCycle() {
     try {
       await query(
         "UPDATE agent_runs SET state='Failed',summary='Interrupted run. Review the invoice and run analysis again.' WHERE state='Running' AND updated_at<DATE_SUB(UTC_TIMESTAMP(),INTERVAL 20 MINUTE)",
@@ -175,20 +167,26 @@ export function startJobs() {
       }
     } catch {
       console.error('Background check failed. Verify database connectivity.')
-    } finally {
-      running = false
     }
+  }
+
+  const job = cron.schedule('*/' + seconds + ' * * * * *', () => {
+    if (shutdown || recoveryRun) return
+    recoveryRun = runRecoveryCycle().finally(() => {
+      recoveryRun = null
+    })
+    return recoveryRun
   })
   return {
-    async stop() {
-      if (initialPollTimeout) clearTimeout(initialPollTimeout)
-      if (pollTimer) clearInterval(pollTimer)
-      const { updatePollingWorkerState } = await import('./razorpay.js').catch(() => ({}))
-      updatePollingWorkerState?.({ running: false, activePoll: false, nextTickAt: null })
-      await job.stop()
-      while (running || razorpayPollRunning) {
-        await new Promise((resolve) => setTimeout(resolve, 100))
-      }
+    stop() {
+      shutdown ??= Promise.resolve().then(async () => {
+        clearTimeout(initialPollTimeout)
+        clearInterval(pollTimer)
+        await job.stop()
+        const [razorpay] = await Promise.all([razorpayModule, recoveryRun, paymentRun])
+        razorpay?.updatePollingWorkerState({ running: false, activePoll: false, nextTickAt: null })
+      })
+      return shutdown
     },
   }
 }

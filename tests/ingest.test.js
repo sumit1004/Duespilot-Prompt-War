@@ -7,9 +7,19 @@ import {
   evaluateBatchRecords,
   extractCsvRecords,
   extractExcelRecords,
+  MAX_FILE_BYTES,
   normalizeAmountValue,
   normalizeDateValue,
 } from '../backend/ingest.js'
+
+test('invoice upload rejects invalid file envelopes before extraction or review', () => {
+  for (const [bytes, filename, expected] of [
+    [Buffer.alloc(0), 'empty.csv', { status: 400, code: 'INVALID_FILE' }],
+    [Buffer.alloc(MAX_FILE_BYTES + 1), 'too-large.pdf', { status: 413, code: 'FILE_TOO_LARGE' }],
+    [Buffer.from('ordinary text'), 'not-an-invoice.txt', { status: 422, code: 'UNSUPPORTED_TYPE' }],
+    [Buffer.from('%PDF-1.7\n'), 'truncated.pdf', { status: 422, code: 'CORRUPT_PDF' }],
+  ]) assert.throws(() => detectFileFormat(bytes, filename), expected, filename)
+})
 
 test('invoice image scanning validates supported image signatures and falls back to manual review without Gemini', async () => {
   const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xdb, 0x00])

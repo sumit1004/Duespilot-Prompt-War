@@ -25,13 +25,13 @@
     "test:ai": "node tests/live-ai.js",
     "test:mail": "node backend/scripts/check-mail.js",
     "test:accessibility": "node --import ./tests/qa.js tests/ui-redesign.js after",
-    "test:coverage": "node --import ./tests/qa.js --experimental-test-coverage --test-coverage-lines=79 --test-coverage-branches=70 --test-coverage-functions=78 --test-coverage-include=\"backend/**/*.js\" --test --test-concurrency=1 tests/*.test.js tests/integration.js tests/*.integration.js",
+    "test:coverage": "node --import ./tests/qa.js --experimental-test-coverage --test-coverage-lines=80 --test-coverage-branches=71 --test-coverage-functions=79 --test-coverage-include=\"backend/**/*.js\" --test --test-concurrency=1 tests/*.test.js tests/integration.js tests/*.integration.js",
     "db:qa": "node --import ./tests/qa.js backend/scripts/init.js",
     "benchmark": "node tests/benchmark.js",
     "check:frontend-secrets": "node scripts/check-frontend-secrets.js",
     "lint": "eslint eslint.config.js tests/offline.js tests/qa.js tests/accessibility.js tests/agent-security.integration.js --max-warnings=0",
     "lint:all": "eslint backend frontend/src frontend/vite.config.js scripts tests eslint.config.js --max-warnings=0",
-    "format:check": "prettier --check package.json eslint.config.js \"*.md\" \"docs/**/*.md\" \".github/workflows/*.yml\" frontend/src/main.jsx tests/qa.js tests/offline.js tests/qa-guard.test.js \"tests/google-*.js\" tests/database-and-jobs.integration.js tests/ui-redesign.js"
+    "format:check": "prettier --check package.json eslint.config.js \"*.md\" \"docs/**/*.md\" \".github/workflows/*.yml\" frontend/src/main.jsx backend/jobs.js backend/attendanceRuntime.js tests/attendance-health.test.js tests/qa.js tests/offline.js tests/qa-guard.test.js \"tests/google-*.js\" tests/database-and-jobs.integration.js tests/ui-redesign.js"
   },
   "dependencies": {
     "@firebase/app": "^0.16.7",

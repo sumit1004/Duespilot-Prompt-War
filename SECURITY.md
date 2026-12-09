@@ -19,6 +19,8 @@ The browser, uploaded documents, buyer email and WhatsApp messages, provider cal
 - Workspace OAuth sends the client secret only in the server-side Google token request. Offline grants stay encrypted and are reused only for the same verified Google subject. Access decisions use the provider's granted scopes. If you previously configured this integration on a build that exposed the client secret in the authorization URL, rotate that credential in Google Cloud and update the private server configuration. Audit relevant request and browser logs under your retention policy.
 - QA validates the database schema and loopback host before enabling test-only MySQL key retrieval, then explicitly passes the validated host to the database driver. The harness clears inherited socket, TLS and provider credentials where needed for isolated fixtures.
 
+- Attendance health probes bound elapsed request time and response size and reject interrupted bodies. Scheduler shutdown prevents new ticks, drains active work and clears polling status. Polling error diagnostics redact provider credentials.
+
 ## Dependency status
 
 The December 2026 remediation reports zero vulnerabilities from both full and production-only npm audits. WhatsApp remains on `1.34.8`; compatible overrides update `@puppeteer/browsers`, `chromium-bidi` and `glob`. The vulnerable install/archive paths are not reachable from anonymous application input, but live provider acceptance and a public deployment still require owner-authorized verification.
@@ -37,4 +39,4 @@ Do not include buyer, worker, token, payment or provider credentials in issues. 
 
 ## Current verification boundary
 
-GitHub's stable quality runs are linked in [evaluation evidence](docs/EVALUATION_EVIDENCE.md). Local Gitleaks 8.30.0 scanned all 13 reachable commits with the existing six fingerprints and found no unignored leaks. Both current npm audits reported zero vulnerabilities. The OAuth regression verifies client-secret separation, replay rejection, scope reduction, workspace boundaries and rejection of stale grants from a different Google account. See [Testing](docs/TESTING.md) for current local checks. The history scan does not verify the contents of private hosting configuration or past browser traffic.
+GitHub's stable quality runs are linked in [evaluation evidence](docs/EVALUATION_EVIDENCE.md). Local Gitleaks 8.30.0 scanned all 14 reachable commits with the existing six fingerprints and found no unignored leaks. Both current npm audits reported zero vulnerabilities. The OAuth regression verifies client-secret separation, replay rejection, scope reduction, workspace boundaries and rejection of stale grants from a different Google account. See [Testing](docs/TESTING.md) for current local checks. The history scan does not verify the contents of private hosting configuration or past browser traffic.
