@@ -16,3 +16,7 @@ if (
     'Select an explicit local DB_NAME ending in _qa or _test, different from backend/.env.',
   )
 }
+
+// MySQL 8 CI fixtures use caching_sha2_password without TLS. Enable key retrieval
+// only after the disposable schema and loopback host have passed the guards above.
+process.env.DB_ALLOW_PUBLIC_KEY_RETRIEVAL = 'true'
