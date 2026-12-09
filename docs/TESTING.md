@@ -16,11 +16,11 @@ For the interactive evaluator path, use [docs/DEMO.md](DEMO.md). Demo sessions a
 
 ## Current checkout verification — 2026-12-09
 
-The most recent local run passed `npm test` (54 tests, zero failures), `npm run lint:all`, `npm run format:check`, `npm run build`, and `git diff --check`. The build transformed 2,239 modules and reports a 512.57 kB largest-chunk warning.
+The most recent local run passed `npm test` (56 tests, zero failures), `npm run lint:all`, `npm run format:check`, `npm run build`, and `git diff --check`. The build transformed 2,239 modules and reports a 513.03 kB largest-chunk warning. `npm run check:frontend-secrets` passed on 9 generated assets.
 
-An offline coverage run across `backend/**/*.js` passed its 54 unit tests and measured 23.89% lines, 63.78% branches, and 29.98% functions. This is not the complete DB-backed coverage result and remains below the requested coverage targets.
+An offline coverage run across `backend/**/*.js` passed its 56 unit tests and measured 23.89% lines, 63.78% branches, and 29.98% functions. This is not the complete DB-backed coverage result and remains below the requested coverage targets.
 
-The local benchmark on Node.js 24.15.0 measured 100,000 money/date helper iterations at median 0.1962 ms and p95 3.7069 ms; 100 loopback `/health/live` requests measured median 0.7597 ms and p95 2.2915 ms, with zero errors. Treat this as a local microbenchmark, not a production load result.
+The local benchmark on Node.js 24.15.0 measured 100,000 money/date helper iterations at median 0.0318 ms and p95 0.0884 ms; 100 loopback `/health/live` requests measured median 0.454 ms and p95 1.76 ms, with zero errors. Treat this as a local microbenchmark, not a production load result.
 
 Current `npm audit` and `npm audit --omit=dev` attempts failed because DNS could not resolve `registry.npmjs.org`; no vulnerability count is claimed. Database-backed commands remain blocked by MySQL timeout at `127.0.0.1:3306`. The updated GitHub Actions job provisions isolated MySQL and Chromium, but it has not run until the owner authorizes a push.
 

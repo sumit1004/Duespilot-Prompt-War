@@ -1,5 +1,6 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { relative, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 
 const rules = [
   ['private key material', /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/],
@@ -29,15 +30,20 @@ async function listFiles(directory) {
   return nested.flat()
 }
 
-const assets = resolve('frontend/dist')
-const files = await listFiles(assets)
-let findings = 0
-for (const file of files) {
-  const content = await readFile(file, 'utf8')
-  for (const rule of findCredentialMarkers(content)) {
-    findings += 1
-    console.error(`${relative(process.cwd(), file)}: possible ${rule}`)
+export async function scanBuiltAssets(assets = resolve('frontend/dist')) {
+  const files = await listFiles(assets)
+  let findings = 0
+  for (const file of files) {
+    const content = await readFile(file, 'utf8')
+    for (const rule of findCredentialMarkers(content)) {
+      findings += 1
+      console.error(`${relative(process.cwd(), file)}: possible ${rule}`)
+    }
   }
+  if (findings) process.exitCode = 1
+  else console.log(`Frontend secret-marker scan passed (${files.length} generated assets).`)
+  return findings
 }
-if (findings) process.exitCode = 1
-else console.log(`Frontend secret-marker scan passed (${files.length} generated assets).`)
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
+  await scanBuiltAssets()

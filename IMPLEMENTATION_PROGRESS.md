@@ -75,7 +75,7 @@ Canonical development directory remains `C:\Users\sumit\Desktop\Duespilot-Prompt
 
 ### Fresh verification on 2026-12-09
 
-- `npm test`: 54/54 passed (including new Firebase verifier, token encryption, Sheets formula-safety and image manual-fallback checks).
+- `npm test`: 56/56 passed (including new Firebase verifier, token encryption, Sheets formula-safety and image manual-fallback checks).
 - `npm run lint:all`: passed.
 - `npm run build`: passed. Vite warns that the largest JS chunk is slightly above 500 kB; Firebase modules are dynamically imported.
 - `npm run format:check`: passed after formatting README.
@@ -106,7 +106,7 @@ These commands select the dedicated `_qa` schema; do not change `backend/.env` t
 - Confirmed that local `main` is based on `02bd07e` and is one commit behind the locally recorded `origin/main` at `fd41b7a`; the latter is the README clarity commit named in the CI report. Its README content is not Prettier-compliant. The current working README passes Prettier. The difference was not merged or discarded; the branch contains uncommitted implementation work.
 - Replaced the minimal CI workflow with a least-privilege job for locked install, gitleaks history scan, offline tests, full lint/format, both npm audits, production build, disposable MySQL QA, serial integration/coverage, Playwright Chromium, browser/accessibility tests and benchmark artifact upload. GitHub has not run this workflow.
 - Expanded `format:check` to cover root Markdown, all documentation Markdown and workflow YAML. Formatted all root/docs Markdown; no format exclusions were added.
-- Fresh local checks: 54/54 offline tests passed; `lint:all`, `format:check`, production build and `git diff --check` passed. Vite reports 2,239 modules and a 512.57 kB chunk warning. Offline backend coverage is 23.89% lines, 63.78% branches, 29.98% functions. The local benchmark measured helper median/p95 0.1962/3.7069 ms and health endpoint median/p95 0.7597/2.2915 ms, with zero errors.
+- Fresh local checks: 56/56 offline tests passed; `lint:all`, `format:check`, production build and `git diff --check` passed. Vite reports 2,239 modules and a 513.03 kB chunk warning. Offline backend coverage is 23.89% lines, 63.78% branches, 29.98% functions. The local benchmark measured helper median/p95 0.0318/0.0884 ms and health endpoint median/p95 0.454/1.76 ms, with zero errors.
 - Both fresh npm audit commands failed on DNS resolution for `registry.npmjs.org`; the historical zero-vulnerability result is not represented as current. Database-backed tests could not complete because local MySQL timed out. The browser demo therefore remains unverified in this run.
 - Full evidence and exact limitations: `docs/EVALUATION_EVIDENCE.md`. No push, deploy, provider connection or history rewrite was performed.
 - A fresh built-app Playwright landing check found a heading-level skip and four sub-4.5:1 preview text pairs; fixed the heading, removed the contrast-obscuring decorative background, darkened the affected preview text, and restructured mobile header actions into the accessible drawer. Rerun: axe 0 violations/0 incomplete; signup and mobile navigation passed; zero overflow at nine widths (320–1920px), zero page errors. Screenshots are ignored under `test-results/engineering-audit/`.
