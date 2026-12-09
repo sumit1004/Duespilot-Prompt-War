@@ -39,7 +39,9 @@ try {
   for (const path of ['/login', '/attendance', '/payment/status']) {
     await page.goto(origin + path)
     await page.waitForLoadState('networkidle')
-    await page.getByRole('heading', { level: 1 }).first().waitFor()
+    const pageHeading = page.getByRole('main').getByRole('heading', { level: 1 })
+    assert.equal(await pageHeading.count(), 1, `${path} has one page heading`)
+    await pageHeading.waitFor()
     await auditPage(page, path, errors)
     if(path==='/login'){
       const google=page.getByRole('button',{name:'Continue with Google'})
@@ -68,7 +70,7 @@ try {
   await page.setViewportSize({ width: 1440, height: 1000 })
   if (capture) await page.screenshot({ path: 'test-results/landing.png' })
   await auditPage(page, 'landing', errors)
-  await page.getByRole('link', { name: 'Create Workspace', exact: true }).first().click()
+  await page.getByRole('main').getByRole('link', { name: 'Create Workspace', exact: true }).click()
   signupEmail = randomUUID() + '@example.invalid'
   await page.getByLabel('Full name').fill('Browser Owner')
   await auditPage(page, 'signup', errors)
