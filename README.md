@@ -9,6 +9,7 @@ DuesPilot AI helps small-business owners recover overdue payments, communicate w
 [![Quality Workflow](https://github.com/sumit1004/Duespilot-Prompt-War/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/sumit1004/Duespilot-Prompt-War/actions/workflows/ci.yml)
 
 <<<<<<< HEAD
+
 > DuesPilot turns an overdue invoice into a contr# DuesPilot AI
 
 ### Less chasing. More doing.
@@ -31,25 +32,25 @@ DuesPilot AI helps small-business owners recover overdue payments, communicate w
 
 The latest verified application release passed the complete GitHub Actions quality workflow.
 
-| Quality metric | Verified result |
-| --- | ---: |
-| Unit tests | 64/64 passed |
-| Integration tests | 61/61 passed |
-| Combined automated tests | 125/125 passed |
-| Failed tests | 0 |
-| Skipped tests | 0 |
-| Backend line coverage | 81.55% |
-| Backend branch coverage | 72.01% |
-| Backend function coverage | 80.34% |
-| Browser regression | Passed |
-| Accessibility states audited | 27 |
-| Automated axe violations | 0 |
-| Axe manual-review notices | 0 |
-| Dependency vulnerabilities reported | 0 |
-| ESLint and formatting | Passed |
-| Frontend secret scanning | Passed |
-| Production build | Passed |
-| Benchmark errors | 0 |
+| Quality metric                      | Verified result |
+| ----------------------------------- | --------------: |
+| Unit tests                          |    64/64 passed |
+| Integration tests                   |    61/61 passed |
+| Combined automated tests            |  125/125 passed |
+| Failed tests                        |               0 |
+| Skipped tests                       |               0 |
+| Backend line coverage               |          81.55% |
+| Backend branch coverage             |          72.01% |
+| Backend function coverage           |          80.34% |
+| Browser regression                  |          Passed |
+| Accessibility states audited        |              27 |
+| Automated axe violations            |               0 |
+| Axe manual-review notices           |               0 |
+| Dependency vulnerabilities reported |               0 |
+| ESLint and formatting               |          Passed |
+| Frontend secret scanning            |          Passed |
+| Production build                    |          Passed |
+| Benchmark errors                    |               0 |
 
 **Verified application commit:** `618af5763f349ae05563bfa8f4bf52ce5f1f675a`
 
@@ -73,12 +74,12 @@ DuesPilot addresses this execution gap.
 
 ### Market context
 
-| Public evidence | Scale |
-| --- | ---: |
-| Estimated funds locked in delayed MSME payments | ₹8.1 lakh crore |
-| MSME and informal micro-enterprise registrations, reported snapshot dated 8 December 2026 | 10.32 crore |
-| MSME Samadhaan applications in the cited government report | 2,56,892 |
-| Amount involved in those applications | ₹55,244.31 crore |
+| Public evidence                                                                           |            Scale |
+| ----------------------------------------------------------------------------------------- | ---------------: |
+| Estimated funds locked in delayed MSME payments                                           |  ₹8.1 lakh crore |
+| MSME and informal micro-enterprise registrations, reported snapshot dated 8 December 2026 |      10.32 crore |
+| MSME Samadhaan applications in the cited government report                                |         2,56,892 |
+| Amount involved in those applications                                                     | ₹55,244.31 crore |
 
 Sources: [Economic Survey estimate reported by PIB](https://www.pib.gov.in/PressReleasePage.aspx?PRID=2238242&lang=1&reg=3) and [Ministry of MSME Dashboard](https://dashboard.msme.gov.in/).
 
@@ -177,21 +178,21 @@ flowchart TD
 
 The agent evaluates invoice status, outstanding balance, communication history, buyer intent, payment evidence, workspace policy and available provider capabilities.
 
-| Observed situation | Agent response |
-| --- | --- |
-| Eligible overdue invoice | Prepare or send an authorized follow-up |
-| Buyer requests outstanding balance | Respond using current invoice records |
-| Buyer requests original invoice | Prepare an authorized document resend |
-| Buyer requests a payment link | Create or reuse an eligible payment link |
-| Buyer promises a payment date | Record commitment and schedule follow-up |
-| Buyer claims payment | Seek verification without prematurely crediting the ledger |
-| Buyer raises a dispute | Hold inappropriate collection actions and request review |
-| Partial payment is verified | Update the remaining balance |
-| Full settlement is verified | Stop routine collections |
-| Payment recording fails | Preserve ledger integrity and support controlled retry |
-| Delivery outcome is uncertain | Prevent blind duplicate sending and request review |
-| Commitment is missed | Create an owner review task |
-| AI or provider is unavailable | Use supported fallback, retry or review paths |
+| Observed situation                 | Agent response                                             |
+| ---------------------------------- | ---------------------------------------------------------- |
+| Eligible overdue invoice           | Prepare or send an authorized follow-up                    |
+| Buyer requests outstanding balance | Respond using current invoice records                      |
+| Buyer requests original invoice    | Prepare an authorized document resend                      |
+| Buyer requests a payment link      | Create or reuse an eligible payment link                   |
+| Buyer promises a payment date      | Record commitment and schedule follow-up                   |
+| Buyer claims payment               | Seek verification without prematurely crediting the ledger |
+| Buyer raises a dispute             | Hold inappropriate collection actions and request review   |
+| Partial payment is verified        | Update the remaining balance                               |
+| Full settlement is verified        | Stop routine collections                                   |
+| Payment recording fails            | Preserve ledger integrity and support controlled retry     |
+| Delivery outcome is uncertain      | Prevent blind duplicate sending and request review         |
+| Commitment is missed               | Create an owner review task                                |
+| AI or provider is unavailable      | Use supported fallback, retry or review paths              |
 
 ### Hybrid intelligence
 
@@ -303,19 +304,19 @@ The system also supports configured voice input and verified owner WhatsApp comm
 
 Google technology is central to DuesPilot's reasoning layer and AI-assisted engineering workflow.
 
-| Google technology | Role in DuesPilot |
-| --- | --- |
-| Google Antigravity | AI-assisted development, debugging, testing and engineering |
-| Gemini API | Contextual reasoning, structured interpretation and tool selection |
-| Gemini multimodal capabilities | Document and invoice image understanding |
-| Gemini Audio | Voice-to-text Copilot input |
-| Gmail | Buyer and business communication through SMTP/IMAP |
-| Firebase Authentication | Google sign-in and workspace identity integration |
-| Google Sheets API | Spreadsheet import and export |
-| Google Drive API | Authorized document import and report storage |
-| Google Docs API | Editable business and recovery reports |
-| Google Calendar API | Per-record payment commitments and task deadlines |
-| Google Maps | Optional attendance and geofence visualization |
+| Google technology              | Role in DuesPilot                                                  |
+| ------------------------------ | ------------------------------------------------------------------ |
+| Google Antigravity             | AI-assisted development, debugging, testing and engineering        |
+| Gemini API                     | Contextual reasoning, structured interpretation and tool selection |
+| Gemini multimodal capabilities | Document and invoice image understanding                           |
+| Gemini Audio                   | Voice-to-text Copilot input                                        |
+| Gmail                          | Buyer and business communication through SMTP/IMAP                 |
+| Firebase Authentication        | Google sign-in and workspace identity integration                  |
+| Google Sheets API              | Spreadsheet import and export                                      |
+| Google Drive API               | Authorized document import and report storage                      |
+| Google Docs API                | Editable business and recovery reports                             |
+| Google Calendar API            | Per-record payment commitments and task deadlines                  |
+| Google Maps                    | Optional attendance and geofence visualization                     |
 
 ### Integration boundaries
 
@@ -369,22 +370,22 @@ flowchart LR
 
 ### Technology stack
 
-| Layer | Technology |
-| --- | --- |
-| Frontend | React, JSX, Vite, CSS, React Router |
-| Backend | Node.js, Express |
-| Database | MySQL, mysql2 |
-| AI | Google Gemini SDK |
-| Scheduling | node-cron |
-| Authentication | bcrypt, express-session, Firebase Authentication |
-| Email | Nodemailer, ImapFlow, mailparser |
-| WhatsApp | whatsapp-web.js, Puppeteer |
-| Payments | Razorpay |
-| Documents | PDFKit, PDF parsing, SheetJS |
-| Validation and security | Zod, Helmet, rate limiting |
-| Testing | Node.js test runner, Supertest, Playwright, axe |
-| Code quality | ESLint, Prettier |
-| Continuous integration | GitHub Actions |
+| Layer                   | Technology                                       |
+| ----------------------- | ------------------------------------------------ |
+| Frontend                | React, JSX, Vite, CSS, React Router              |
+| Backend                 | Node.js, Express                                 |
+| Database                | MySQL, mysql2                                    |
+| AI                      | Google Gemini SDK                                |
+| Scheduling              | node-cron                                        |
+| Authentication          | bcrypt, express-session, Firebase Authentication |
+| Email                   | Nodemailer, ImapFlow, mailparser                 |
+| WhatsApp                | whatsapp-web.js, Puppeteer                       |
+| Payments                | Razorpay                                         |
+| Documents               | PDFKit, PDF parsing, SheetJS                     |
+| Validation and security | Zod, Helmet, rate limiting                       |
+| Testing                 | Node.js test runner, Supertest, Playwright, axe  |
+| Code quality            | ESLint, Prettier                                 |
+| Continuous integration  | GitHub Actions                                   |
 
 ### Repository structure
 
@@ -479,12 +480,12 @@ DuesPilot uses a hybrid architecture to minimize unnecessary AI usage while pres
 
 ### Frontend bundle improvement
 
-| Environment | Before optimization | Final application |
-| --- | ---: | ---: |
-| Local Windows minified largest JS chunk | 513.18 kB | 362.68 kB |
-| Local Windows gzip largest JS chunk | 148.66 kB | 111.27 kB |
-| Linux CI minified largest JS chunk | 862.42 kB | 624.94 kB |
-| Linux CI gzip largest JS chunk | 226.29 kB | 178.48 kB |
+| Environment                             | Before optimization | Final application |
+| --------------------------------------- | ------------------: | ----------------: |
+| Local Windows minified largest JS chunk |           513.18 kB |         362.68 kB |
+| Local Windows gzip largest JS chunk     |           148.66 kB |         111.27 kB |
+| Linux CI minified largest JS chunk      |           862.42 kB |         624.94 kB |
+| Linux CI gzip largest JS chunk          |           226.29 kB |         178.48 kB |
 
 The largest chunk decreased by approximately **29.3% locally** and **27.5% in Linux CI** compared with the respective earlier builds.
 
@@ -492,10 +493,10 @@ The remaining Linux chunk-size warning is documented rather than suppressed.
 
 ### Final CI microbenchmark
 
-| Operation | Iterations | Median | P95 | Errors |
-| --- | ---: | ---: | ---: | ---: |
-| Money and date helpers | 100,000 | 0.0244 ms | 0.0509 ms | 0 |
-| Express loopback liveness requests | 100 | 0.3985 ms | 1.2366 ms | 0 |
+| Operation                          | Iterations |    Median |       P95 | Errors |
+| ---------------------------------- | ---------: | --------: | --------: | -----: |
+| Money and date helpers             |    100,000 | 0.0244 ms | 0.0509 ms |      0 |
+| Express loopback liveness requests |        100 | 0.3985 ms | 1.2366 ms |      0 |
 
 These are controlled microbenchmarks, not production load tests or measurements of external provider throughput.
 
@@ -507,30 +508,30 @@ The application uses multiple independent verification layers.
 
 ### Final automated results
 
-| Verification | Result |
-| --- | --- |
-| Unit testing | 64/64 passed |
-| MySQL-backed integration testing | 61/61 passed |
-| Combined backend test suite | 125/125 passed |
-| Browser regression | Passed |
-| Accessibility and responsive checks | Passed |
-| Database initialization | Passed |
-| Application-wide lint | Passed |
-| Formatting verification | Passed |
-| Production frontend build | Passed |
-| Frontend secret-marker scan | Passed |
-| Full dependency audit | Zero reported vulnerabilities |
-| Production dependency audit | Zero reported vulnerabilities |
-| CI secret scanning | Passed |
-| Deterministic benchmark | Zero errors |
+| Verification                        | Result                        |
+| ----------------------------------- | ----------------------------- |
+| Unit testing                        | 64/64 passed                  |
+| MySQL-backed integration testing    | 61/61 passed                  |
+| Combined backend test suite         | 125/125 passed                |
+| Browser regression                  | Passed                        |
+| Accessibility and responsive checks | Passed                        |
+| Database initialization             | Passed                        |
+| Application-wide lint               | Passed                        |
+| Formatting verification             | Passed                        |
+| Production frontend build           | Passed                        |
+| Frontend secret-marker scan         | Passed                        |
+| Full dependency audit               | Zero reported vulnerabilities |
+| Production dependency audit         | Zero reported vulnerabilities |
+| CI secret scanning                  | Passed                        |
+| Deterministic benchmark             | Zero errors                   |
 
 ### Coverage progression
 
-| Metric | Earlier 108-test CI release | Final 125-test CI release |
-| --- | ---: | ---: |
-| Line coverage | 77.84% | 81.55% |
-| Branch coverage | 71.01% | 72.01% |
-| Function coverage | 76.48% | 80.34% |
+| Metric            | Earlier 108-test CI release | Final 125-test CI release |
+| ----------------- | --------------------------: | ------------------------: |
+| Line coverage     |                      77.84% |                    81.55% |
+| Branch coverage   |                      71.01% |                    72.01% |
+| Function coverage |                      76.48% |                    80.34% |
 
 The coverage command enforces minimum thresholds of 80% lines, 71% branches and 79% functions.
 
@@ -729,10 +730,10 @@ The existing hosting provider is MilesWeb. Hosting eligibility must be confirmed
 
 ### Health endpoints
 
-| Endpoint | Purpose |
-| --- | --- |
-| `/health/live` | Application liveness |
-| `/health/ready` | Database readiness |
+| Endpoint             | Purpose                      |
+| -------------------- | ---------------------------- |
+| `/health/live`       | Application liveness         |
+| `/health/ready`      | Database readiness           |
 | `/health/attendance` | Attendance service readiness |
 
 Deploy the verified application source, preserve the existing private configuration and take a production backup before switching releases.
@@ -745,13 +746,13 @@ See [Deployment and Rollback Guide](DEPLOYMENT.md).
 
 ## 15. Evaluation Traceability
 
-| Official criterion | Implementation and evidence |
-| --- | --- |
-| Code Quality | Modular application architecture, reusable domain operations, simplified scheduler lifecycle, validation, ESLint and formatting |
-| Security | Session authorization, CSRF, encrypted OAuth tokens, validated AI tools, payment signatures, transactional accounting and secret scanning |
-| Efficiency | Deterministic zero-model-call paths, route lazy loading, bounded retries, idempotency and measured benchmarks |
-| Testing | 125 passing automated tests, isolated MySQL integration, enforced coverage thresholds and Playwright regression |
-| Accessibility | Responsive design, keyboard navigation, focus restoration and zero automated axe findings across audited states |
+| Official criterion          | Implementation and evidence                                                                                                               |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Code Quality                | Modular application architecture, reusable domain operations, simplified scheduler lifecycle, validation, ESLint and formatting           |
+| Security                    | Session authorization, CSRF, encrypted OAuth tokens, validated AI tools, payment signatures, transactional accounting and secret scanning |
+| Efficiency                  | Deterministic zero-model-call paths, route lazy loading, bounded retries, idempotency and measured benchmarks                             |
+| Testing                     | 125 passing automated tests, isolated MySQL integration, enforced coverage thresholds and Playwright regression                           |
+| Accessibility               | Responsive design, keyboard navigation, focus restoration and zero automated axe findings across audited states                           |
 | Problem Statement Alignment | Persistent autonomous recovery loop with contextual decisions, authorized execution, outcome verification, adaptation and human oversight |
 
 The project demonstrates practical autonomous systems through actual application behavior rather than relying solely on generated text or AI suggestions.
@@ -830,9 +831,11 @@ With gratitude to Hack2skill, Google for Developers, Rungta International Skills
 ---
 
 ### DuesPilot AI — Less chasing. More doing.olled, auditable recovery workflow: observe the debt, decide the next action, communicate with the buyer, verify payment and adapt. It also connects cash commitments to the everyday work of running a small business.
+
 =======
 [Live Application](https://duespilot.herositepro.com/) · [Interactive Demo](docs/DEMO.md) · [Verified CI Results](https://github.com/sumit1004/Duespilot-Prompt-War/actions/runs/48382636780) · [Architecture](docs/ARCHITECTURE.md) · [Security](SECURITY.md) · [Testing](docs/TESTING.md)
->>>>>>> 5cb5f20f615c5dc61dd8d3f92912ed979112cc21
+
+> > > > > > > 5cb5f20f615c5dc61dd8d3f92912ed979112cc21
 
 **PromptWars × Rungta University**
 
@@ -844,25 +847,25 @@ With gratitude to Hack2skill, Google for Developers, Rungta International Skills
 
 The latest verified application release passed the complete GitHub Actions quality workflow.
 
-| Quality metric | Verified result |
-| --- | ---: |
-| Unit tests | 64/64 passed |
-| Integration tests | 61/61 passed |
-| Combined automated tests | 125/125 passed |
-| Failed tests | 0 |
-| Skipped tests | 0 |
-| Backend line coverage | 81.55% |
-| Backend branch coverage | 72.01% |
-| Backend function coverage | 80.34% |
-| Browser regression | Passed |
-| Accessibility states audited | 27 |
-| Automated axe violations | 0 |
-| Axe manual-review notices | 0 |
-| Dependency vulnerabilities reported | 0 |
-| ESLint and formatting | Passed |
-| Frontend secret scanning | Passed |
-| Production build | Passed |
-| Benchmark errors | 0 |
+| Quality metric                      | Verified result |
+| ----------------------------------- | --------------: |
+| Unit tests                          |    64/64 passed |
+| Integration tests                   |    61/61 passed |
+| Combined automated tests            |  125/125 passed |
+| Failed tests                        |               0 |
+| Skipped tests                       |               0 |
+| Backend line coverage               |          81.55% |
+| Backend branch coverage             |          72.01% |
+| Backend function coverage           |          80.34% |
+| Browser regression                  |          Passed |
+| Accessibility states audited        |              27 |
+| Automated axe violations            |               0 |
+| Axe manual-review notices           |               0 |
+| Dependency vulnerabilities reported |               0 |
+| ESLint and formatting               |          Passed |
+| Frontend secret scanning            |          Passed |
+| Production build                    |          Passed |
+| Benchmark errors                    |               0 |
 
 **Verified application commit:** `618af5763f349ae05563bfa8f4bf52ce5f1f675a`
 
@@ -886,12 +889,12 @@ DuesPilot addresses this execution gap.
 
 ### Market context
 
-| Public evidence | Scale |
-| --- | ---: |
-| Estimated funds locked in delayed MSME payments | ₹8.1 lakh crore |
-| MSME and informal micro-enterprise registrations, reported snapshot dated 8 December 2026 | 10.32 crore |
-| MSME Samadhaan applications in the cited government report | 2,56,892 |
-| Amount involved in those applications | ₹55,244.31 crore |
+| Public evidence                                                                           |            Scale |
+| ----------------------------------------------------------------------------------------- | ---------------: |
+| Estimated funds locked in delayed MSME payments                                           |  ₹8.1 lakh crore |
+| MSME and informal micro-enterprise registrations, reported snapshot dated 8 December 2026 |      10.32 crore |
+| MSME Samadhaan applications in the cited government report                                |         2,56,892 |
+| Amount involved in those applications                                                     | ₹55,244.31 crore |
 
 Sources: [Economic Survey estimate reported by PIB](https://www.pib.gov.in/PressReleasePage.aspx?PRID=2238242&lang=1&reg=3) and [Ministry of MSME Dashboard](https://dashboard.msme.gov.in/).
 
@@ -990,21 +993,21 @@ flowchart TD
 
 The agent evaluates invoice status, outstanding balance, communication history, buyer intent, payment evidence, workspace policy and available provider capabilities.
 
-| Observed situation | Agent response |
-| --- | --- |
-| Eligible overdue invoice | Prepare or send an authorized follow-up |
-| Buyer requests outstanding balance | Respond using current invoice records |
-| Buyer requests original invoice | Prepare an authorized document resend |
-| Buyer requests a payment link | Create or reuse an eligible payment link |
-| Buyer promises a payment date | Record commitment and schedule follow-up |
-| Buyer claims payment | Seek verification without prematurely crediting the ledger |
-| Buyer raises a dispute | Hold inappropriate collection actions and request review |
-| Partial payment is verified | Update the remaining balance |
-| Full settlement is verified | Stop routine collections |
-| Payment recording fails | Preserve ledger integrity and support controlled retry |
-| Delivery outcome is uncertain | Prevent blind duplicate sending and request review |
-| Commitment is missed | Create an owner review task |
-| AI or provider is unavailable | Use supported fallback, retry or review paths |
+| Observed situation                 | Agent response                                             |
+| ---------------------------------- | ---------------------------------------------------------- |
+| Eligible overdue invoice           | Prepare or send an authorized follow-up                    |
+| Buyer requests outstanding balance | Respond using current invoice records                      |
+| Buyer requests original invoice    | Prepare an authorized document resend                      |
+| Buyer requests a payment link      | Create or reuse an eligible payment link                   |
+| Buyer promises a payment date      | Record commitment and schedule follow-up                   |
+| Buyer claims payment               | Seek verification without prematurely crediting the ledger |
+| Buyer raises a dispute             | Hold inappropriate collection actions and request review   |
+| Partial payment is verified        | Update the remaining balance                               |
+| Full settlement is verified        | Stop routine collections                                   |
+| Payment recording fails            | Preserve ledger integrity and support controlled retry     |
+| Delivery outcome is uncertain      | Prevent blind duplicate sending and request review         |
+| Commitment is missed               | Create an owner review task                                |
+| AI or provider is unavailable      | Use supported fallback, retry or review paths              |
 
 ### Hybrid intelligence
 
@@ -1116,19 +1119,19 @@ The system also supports configured voice input and verified owner WhatsApp comm
 
 Google technology is central to DuesPilot's reasoning layer and AI-assisted engineering workflow.
 
-| Google technology | Role in DuesPilot |
-| --- | --- |
-| Google Antigravity | AI-assisted development, debugging, testing and engineering |
-| Gemini API | Contextual reasoning, structured interpretation and tool selection |
-| Gemini multimodal capabilities | Document and invoice image understanding |
-| Gemini Audio | Voice-to-text Copilot input |
-| Gmail | Buyer and business communication through SMTP/IMAP |
-| Firebase Authentication | Google sign-in and workspace identity integration |
-| Google Sheets API | Spreadsheet import and export |
-| Google Drive API | Authorized document import and report storage |
-| Google Docs API | Editable business and recovery reports |
-| Google Calendar API | Per-record payment commitments and task deadlines |
-| Google Maps | Optional attendance and geofence visualization |
+| Google technology              | Role in DuesPilot                                                  |
+| ------------------------------ | ------------------------------------------------------------------ |
+| Google Antigravity             | AI-assisted development, debugging, testing and engineering        |
+| Gemini API                     | Contextual reasoning, structured interpretation and tool selection |
+| Gemini multimodal capabilities | Document and invoice image understanding                           |
+| Gemini Audio                   | Voice-to-text Copilot input                                        |
+| Gmail                          | Buyer and business communication through SMTP/IMAP                 |
+| Firebase Authentication        | Google sign-in and workspace identity integration                  |
+| Google Sheets API              | Spreadsheet import and export                                      |
+| Google Drive API               | Authorized document import and report storage                      |
+| Google Docs API                | Editable business and recovery reports                             |
+| Google Calendar API            | Per-record payment commitments and task deadlines                  |
+| Google Maps                    | Optional attendance and geofence visualization                     |
 
 ### Integration boundaries
 
@@ -1182,22 +1185,22 @@ flowchart LR
 
 ### Technology stack
 
-| Layer | Technology |
-| --- | --- |
-| Frontend | React, JSX, Vite, CSS, React Router |
-| Backend | Node.js, Express |
-| Database | MySQL, mysql2 |
-| AI | Google Gemini SDK |
-| Scheduling | node-cron |
-| Authentication | bcrypt, express-session, Firebase Authentication |
-| Email | Nodemailer, ImapFlow, mailparser |
-| WhatsApp | whatsapp-web.js, Puppeteer |
-| Payments | Razorpay |
-| Documents | PDFKit, PDF parsing, SheetJS |
-| Validation and security | Zod, Helmet, rate limiting |
-| Testing | Node.js test runner, Supertest, Playwright, axe |
-| Code quality | ESLint, Prettier |
-| Continuous integration | GitHub Actions |
+| Layer                   | Technology                                       |
+| ----------------------- | ------------------------------------------------ |
+| Frontend                | React, JSX, Vite, CSS, React Router              |
+| Backend                 | Node.js, Express                                 |
+| Database                | MySQL, mysql2                                    |
+| AI                      | Google Gemini SDK                                |
+| Scheduling              | node-cron                                        |
+| Authentication          | bcrypt, express-session, Firebase Authentication |
+| Email                   | Nodemailer, ImapFlow, mailparser                 |
+| WhatsApp                | whatsapp-web.js, Puppeteer                       |
+| Payments                | Razorpay                                         |
+| Documents               | PDFKit, PDF parsing, SheetJS                     |
+| Validation and security | Zod, Helmet, rate limiting                       |
+| Testing                 | Node.js test runner, Supertest, Playwright, axe  |
+| Code quality            | ESLint, Prettier                                 |
+| Continuous integration  | GitHub Actions                                   |
 
 ### Repository structure
 
@@ -1292,12 +1295,12 @@ DuesPilot uses a hybrid architecture to minimize unnecessary AI usage while pres
 
 ### Frontend bundle improvement
 
-| Environment | Before optimization | Final application |
-| --- | ---: | ---: |
-| Local Windows minified largest JS chunk | 513.18 kB | 362.68 kB |
-| Local Windows gzip largest JS chunk | 148.66 kB | 111.27 kB |
-| Linux CI minified largest JS chunk | 862.42 kB | 624.94 kB |
-| Linux CI gzip largest JS chunk | 226.29 kB | 178.48 kB |
+| Environment                             | Before optimization | Final application |
+| --------------------------------------- | ------------------: | ----------------: |
+| Local Windows minified largest JS chunk |           513.18 kB |         362.68 kB |
+| Local Windows gzip largest JS chunk     |           148.66 kB |         111.27 kB |
+| Linux CI minified largest JS chunk      |           862.42 kB |         624.94 kB |
+| Linux CI gzip largest JS chunk          |           226.29 kB |         178.48 kB |
 
 The largest chunk decreased by approximately **29.3% locally** and **27.5% in Linux CI** compared with the respective earlier builds.
 
@@ -1305,10 +1308,10 @@ The remaining Linux chunk-size warning is documented rather than suppressed.
 
 ### Final CI microbenchmark
 
-| Operation | Iterations | Median | P95 | Errors |
-| --- | ---: | ---: | ---: | ---: |
-| Money and date helpers | 100,000 | 0.0244 ms | 0.0509 ms | 0 |
-| Express loopback liveness requests | 100 | 0.3985 ms | 1.2366 ms | 0 |
+| Operation                          | Iterations |    Median |       P95 | Errors |
+| ---------------------------------- | ---------: | --------: | --------: | -----: |
+| Money and date helpers             |    100,000 | 0.0244 ms | 0.0509 ms |      0 |
+| Express loopback liveness requests |        100 | 0.3985 ms | 1.2366 ms |      0 |
 
 These are controlled microbenchmarks, not production load tests or measurements of external provider throughput.
 
@@ -1320,30 +1323,30 @@ The application uses multiple independent verification layers.
 
 ### Final automated results
 
-| Verification | Result |
-| --- | --- |
-| Unit testing | 64/64 passed |
-| MySQL-backed integration testing | 61/61 passed |
-| Combined backend test suite | 125/125 passed |
-| Browser regression | Passed |
-| Accessibility and responsive checks | Passed |
-| Database initialization | Passed |
-| Application-wide lint | Passed |
-| Formatting verification | Passed |
-| Production frontend build | Passed |
-| Frontend secret-marker scan | Passed |
-| Full dependency audit | Zero reported vulnerabilities |
-| Production dependency audit | Zero reported vulnerabilities |
-| CI secret scanning | Passed |
-| Deterministic benchmark | Zero errors |
+| Verification                        | Result                        |
+| ----------------------------------- | ----------------------------- |
+| Unit testing                        | 64/64 passed                  |
+| MySQL-backed integration testing    | 61/61 passed                  |
+| Combined backend test suite         | 125/125 passed                |
+| Browser regression                  | Passed                        |
+| Accessibility and responsive checks | Passed                        |
+| Database initialization             | Passed                        |
+| Application-wide lint               | Passed                        |
+| Formatting verification             | Passed                        |
+| Production frontend build           | Passed                        |
+| Frontend secret-marker scan         | Passed                        |
+| Full dependency audit               | Zero reported vulnerabilities |
+| Production dependency audit         | Zero reported vulnerabilities |
+| CI secret scanning                  | Passed                        |
+| Deterministic benchmark             | Zero errors                   |
 
 ### Coverage progression
 
-| Metric | Earlier 108-test CI release | Final 125-test CI release |
-| --- | ---: | ---: |
-| Line coverage | 77.84% | 81.55% |
-| Branch coverage | 71.01% | 72.01% |
-| Function coverage | 76.48% | 80.34% |
+| Metric            | Earlier 108-test CI release | Final 125-test CI release |
+| ----------------- | --------------------------: | ------------------------: |
+| Line coverage     |                      77.84% |                    81.55% |
+| Branch coverage   |                      71.01% |                    72.01% |
+| Function coverage |                      76.48% |                    80.34% |
 
 The coverage command enforces minimum thresholds of 80% lines, 71% branches and 79% functions.
 
@@ -1542,10 +1545,10 @@ The existing hosting provider is MilesWeb. Hosting eligibility must be confirmed
 
 ### Health endpoints
 
-| Endpoint | Purpose |
-| --- | --- |
-| `/health/live` | Application liveness |
-| `/health/ready` | Database readiness |
+| Endpoint             | Purpose                      |
+| -------------------- | ---------------------------- |
+| `/health/live`       | Application liveness         |
+| `/health/ready`      | Database readiness           |
 | `/health/attendance` | Attendance service readiness |
 
 Deploy the verified application source, preserve the existing private configuration and take a production backup before switching releases.
@@ -1558,13 +1561,13 @@ See [Deployment and Rollback Guide](DEPLOYMENT.md).
 
 ## 15. Evaluation Traceability
 
-| Official criterion | Implementation and evidence |
-| --- | --- |
-| Code Quality | Modular application architecture, reusable domain operations, simplified scheduler lifecycle, validation, ESLint and formatting |
-| Security | Session authorization, CSRF, encrypted OAuth tokens, validated AI tools, payment signatures, transactional accounting and secret scanning |
-| Efficiency | Deterministic zero-model-call paths, route lazy loading, bounded retries, idempotency and measured benchmarks |
-| Testing | 125 passing automated tests, isolated MySQL integration, enforced coverage thresholds and Playwright regression |
-| Accessibility | Responsive design, keyboard navigation, focus restoration and zero automated axe findings across audited states |
+| Official criterion          | Implementation and evidence                                                                                                               |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Code Quality                | Modular application architecture, reusable domain operations, simplified scheduler lifecycle, validation, ESLint and formatting           |
+| Security                    | Session authorization, CSRF, encrypted OAuth tokens, validated AI tools, payment signatures, transactional accounting and secret scanning |
+| Efficiency                  | Deterministic zero-model-call paths, route lazy loading, bounded retries, idempotency and measured benchmarks                             |
+| Testing                     | 125 passing automated tests, isolated MySQL integration, enforced coverage thresholds and Playwright regression                           |
+| Accessibility               | Responsive design, keyboard navigation, focus restoration and zero automated axe findings across audited states                           |
 | Problem Statement Alignment | Persistent autonomous recovery loop with contextual decisions, authorized execution, outcome verification, adaptation and human oversight |
 
 The project demonstrates practical autonomous systems through actual application behavior rather than relying solely on generated text or AI suggestions.
