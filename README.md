@@ -12,7 +12,9 @@ Workforce coordination, payroll visibility and cash-flow intelligence support th
 
 **Selected Challenge: Autonomous Systems — Build an AI Agent That Gets Things Done**
 
-[Live Application](https://duespilot.herositepro.com/) · [Demo Guide](docs/DEMO.md) · [Architecture](docs/ARCHITECTURE.md) · [Testing](docs/TESTING.md) · [Security](SECURITY.md)
+**Author: Sumit Kumar**
+
+[Live Application](https://duespilot.herositepro.com/) · [Explore the demo](docs/DEMO.md) · [Latest quality workflow](https://github.com/sumit1004/Duespilot-Prompt-War/actions/runs/48409908327) · [Architecture](docs/ARCHITECTURE.md) · [Testing evidence](docs/TESTING.md) · [Security](SECURITY.md)
 
 [![Quality Workflow](https://github.com/sumit1004/Duespilot-Prompt-War/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/sumit1004/Duespilot-Prompt-War/actions/workflows/ci.yml)
 
@@ -20,43 +22,29 @@ Workforce coordination, payroll visibility and cash-flow intelligence support th
 
 ## Engineering at a Glance
 
-The published application baseline has passed the complete GitHub Actions quality workflow.
+The application source at `7fcde3918a9784467b101486b4a2b974ae65d582` passed [GitHub Actions workflow #24](https://github.com/sumit1004/Duespilot-Prompt-War/actions/runs/48409908327). Both the MySQL checks job and MariaDB compatibility job completed successfully.
 
-| Engineering metric                  | Verified CI result |
-| ----------------------------------- | -----------------: |
-| Unit tests                          |              64/64 |
-| Integration tests                   |              61/61 |
-| Combined automated tests            |            125/125 |
-| Failed or skipped tests             |                  0 |
-| Backend line coverage               |             81.51% |
-| Backend branch coverage             |             72.01% |
-| Backend function coverage           |             80.34% |
-| Browser regression                  |             Passed |
-| Accessibility states audited        |                 27 |
-| Automated axe violations            |                  0 |
-| Axe manual-review notices           |                  0 |
-| Reported dependency vulnerabilities |                  0 |
-| Lint and formatting                 |             Passed |
-| Production build                    |             Passed |
-| Frontend secret scanning            |             Passed |
-| Linux CI largest JS chunk reduction |              27.5% |
+| Engineering metric                                       |                                                Latest verified result |
+| -------------------------------------------------------- | --------------------------------------------------------------------: |
+| Offline unit tests                                       |                                                          67/67 passed |
+| MySQL integration tests                                  |                                                          61/61 passed |
+| Combined MySQL test suite                                |                                   128/128 passed; 0 failed, 0 skipped |
+| MariaDB 11.4 integration tests                           |       61/61 passed (same integration cases, separate database engine) |
+| Backend coverage                                         |                     81.62% lines · 72.20% branches · 80.73% functions |
+| Browser regression                                       |                                                                Passed |
+| Accessibility regression                                 |                   27 states · 0 axe violations · 0 axe review notices |
+| Full and production dependency audits                    |                                    0 vulnerabilities reported in each |
+| Application lint, formatting and documentation integrity |                                                                Passed |
+| Production build and frontend secret-marker scan         |                                                                Passed |
+| Latest-run Gitleaks result                               |                                 No leaks detected; one commit scanned |
+| Deterministic CI benchmark                               |                                                              0 errors |
+| Linux CI largest JavaScript chunk                        | 624.94 kB (178.48 kB gzip), 27.5% below earlier 862.42 kB measurement |
 
-**Verified baseline commit:** `e096bdb44721da97d1cf2cfba15f35b16c408457`
+The exact job records are available for [MySQL checks](https://github.com/sumit1004/Duespilot-Prompt-War/actions/runs/48409908327/job/148682338582) and [MariaDB compatibility](https://github.com/sumit1004/Duespilot-Prompt-War/actions/runs/48409908327/job/148682337906). The MariaDB run repeats the 61 integration tests and is not added to the 128-test combined count.
 
-[View successful GitHub Actions workflow](https://github.com/sumit1004/Duespilot-Prompt-War/actions/runs/48391265157)
+These are CI measurements for the cited commit. They do not imply live Google-provider acceptance, production-load performance or complete WCAG conformance. The latest Gitleaks job reports one commit scanned; it is not described here as a full-history scan.
 
-### Latest engineering candidate
-
-The subsequent local engineering candidate reports:
-
-- **128 combined automated tests passed.**
-- **81.70% backend line coverage.**
-- **71.89% backend branch coverage.**
-- **80.73% backend function coverage.**
-- MySQL and MariaDB integration verification.
-- Successful browser and accessibility regression.
-
-These are local candidate measurements and must not be represented as published CI or production verification until the corresponding release is committed, tested and deployed.
+Historical combined test counts were 108, 115 and 125 in earlier releases. The latest verified count is 128; earlier results are not added to it.
 
 See [Testing Evidence](docs/TESTING.md) for reproduction commands and detailed measurements.
 
@@ -64,7 +52,7 @@ See [Testing Evidence](docs/TESTING.md) for reproduction commands and detailed m
 
 ## 1. The Problem
 
-Imagine completing a ₹65,000 client project on time, only to spend weeks chasing payment while salaries, operating expenses and new deadlines keep approaching.
+For example, a small agency might complete a hypothetical ₹65,000 client project and then spend weeks following up while salaries, operating expenses and new deadlines keep approaching. This is an illustrative scenario, not a customer result.
 
 For small-business owners, delayed payments are more than an accounting problem. They affect working capital, workforce commitments and business growth.
 
@@ -256,23 +244,18 @@ Routine supported commands use deterministic logic. Live AI interpretation and v
 
 ## 6. Google Ecosystem
 
-| Google technology              | Role                                                  |
-| ------------------------------ | ----------------------------------------------------- |
-| Google Antigravity             | AI-assisted engineering, debugging and iteration      |
-| Gemini API                     | Context-aware reasoning and structured interpretation |
-| Gemini multimodal capabilities | Invoice and document understanding                    |
-| Gemini Audio                   | Configured voice-to-text interaction                  |
-| Gmail                          | Buyer communication through SMTP/IMAP                 |
-| Firebase Authentication        | Google sign-in and identity integration               |
-| Google Sheets API              | Spreadsheet import and export                         |
-| Google Drive API               | Authorized document and report operations             |
-| Google Docs API                | Editable business reports                             |
-| Google Calendar API            | Supported payment commitments and task deadlines      |
-| Google Maps                    | Optional attendance visualization                     |
+| Google technology                                        | Role and verification boundary                                                                                                                                                                                        |
+| -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Google Antigravity                                       | AI-assisted development environment; not a runtime application integration.                                                                                                                                           |
+| Gemini API and multimodal/audio capabilities             | Context-aware interpretation, supported document extraction and configured Copilot transcription. Live calls require owner configuration; automated tests use offline fixtures.                                       |
+| Gmail SMTP/IMAP                                          | Existing business communication integration; live delivery and inbox synchronization require authorized mail configuration. This is not the Gmail REST API.                                                           |
+| Firebase Authentication                                  | Google sign-in with server-side ID-token verification; fixture tests pass. Firebase project and Admin SDK configuration are required for live sign-in.                                                                |
+| Google Workspace OAuth, Sheets, Drive, Docs and Calendar | Shared OAuth infrastructure and visible application actions are fixture-tested. Owner OAuth consent, enabled APIs, scopes and token-encryption configuration are required before claiming live provider connectivity. |
+| Google Maps                                              | Optional attendance map; a referrer-restricted Maps key is required. Coordinate entry and server-side geofence checks remain available as fallback.                                                                   |
+| Firebase Cloud Messaging                                 | Deferred; no browser push registration or delivery is claimed.                                                                                                                                                        |
+| Gmail REST API and automatic Calendar synchronization    | Deferred; SMTP/IMAP and explicit record-based calendar actions remain separate features.                                                                                                                              |
 
-Google sign-in and Workspace authorization are separate operations.
-
-Workspace integrations require explicit consent, appropriate scopes and authorized credentials. OAuth client secrets remain server-side.
+Google sign-in and Workspace authorization are separate operations. Workspace integrations require explicit consent, least-privilege scopes and authorized credentials; OAuth client secrets remain server-side. Provider fixtures do not establish live external connectivity.
 
 External integrations depend on provider configuration, availability and quotas.
 
@@ -371,16 +354,22 @@ DuesPilot minimizes unnecessary external API usage through deterministic reasoni
 
 ### Verified Frontend Optimization
 
-| Environment   | Earlier largest JS chunk | Optimized chunk |
-| ------------- | -----------------------: | --------------: |
-| Local Windows |                513.18 kB |       362.68 kB |
-| Linux CI      |                862.42 kB |       624.94 kB |
+| Comparable Linux CI build    | Earlier largest JavaScript chunk | Latest largest JavaScript chunk | Latest gzip size |
+| ---------------------------- | -------------------------------: | ------------------------------: | ---------------: |
+| Workflow #16 to workflow #24 |                        862.42 kB |                       624.94 kB |        178.48 kB |
 
-The largest Linux CI JavaScript chunk decreased by approximately **27.5%**.
+The largest Linux CI JavaScript chunk decreased by approximately **27.5%** across these recorded builds. Local Windows bundle measurements are intentionally not mixed into this comparison.
 
 The remaining bundle warning is documented rather than suppressed.
 
-Controlled benchmarks report zero errors. These measurements do not represent production load testing or external provider throughput.
+Workflow #24's controlled CI microbenchmarks reported zero errors:
+
+| Operation               | Iterations |      Median |         P95 | Errors |
+| ----------------------- | ---------: | ----------: | ----------: | -----: |
+| Money and date helpers  |    100,000 |  0.05332 ms |  0.11756 ms |      0 |
+| Express health endpoint |        100 | 0.542665 ms | 1.680511 ms |      0 |
+
+These are controlled CI microbenchmarks, not production load tests or external-provider throughput measurements. No SQL query-count reduction is claimed.
 
 [Performance and Testing Evidence](docs/TESTING.md)
 
@@ -415,11 +404,17 @@ Critical regression scenarios cover:
 - Attendance readiness and exception handling.
 - Demo isolation, reset and exit.
 
-The latest local candidate also reports MySQL and MariaDB integration runs to address database compatibility differences between development and hosting environments.
+Workflow #24 verified both database engines: 61/61 MySQL integration tests and 61/61 MariaDB 11.4 integration tests. The workflow's combined 128-test count includes 67 unit tests and the 61 MySQL integration tests; MariaDB repeats those integration cases against a second engine.
 
 Automated tests use controlled provider fixtures and isolated QA records. Live provider acceptance is a separate verification activity.
 
 [Detailed Testing Results](docs/TESTING.md)
+
+### Production reliability: MySQL and MariaDB compatibility
+
+The hosted application uses MariaDB 11.4 while the main QA job uses MySQL 8.4. MariaDB rejected a MySQL-specific `FOR UPDATE OF s` clause in a workforce settings lock. The fix locks the intended row with a portable strategy and keeps the reminder JSON query compatible. SQL error classification and shared Copilot instruction handling were also corrected, and integration assertions cover all six visible Demo Copilot examples.
+
+Workflow #24 passed the same 61 integration cases against MySQL and MariaDB separately: [MySQL checks](https://github.com/sumit1004/Duespilot-Prompt-War/actions/runs/48409908327/job/148682338582) · [MariaDB compatibility](https://github.com/sumit1004/Duespilot-Prompt-War/actions/runs/48409908327/job/148682337906). This verifies the tested compatibility paths, not every possible engine difference. The owner reports that the deployed Copilot now works; hosted end-to-end verification is separate from CI.
 
 ---
 
@@ -427,25 +422,25 @@ Automated tests use controlled provider fixtures and isolated QA records. Live p
 
 The application supports responsive interfaces, keyboard navigation, accessible controls, semantic forms and focus management.
 
-The published CI baseline passed accessibility verification across **27 audited states**, reporting:
+The latest verified workflow passed accessibility verification across **27 audited states**, reporting:
 
 - **Zero automated axe violations.**
 - **Zero axe manual-review notices.**
 
-Automated checks do not establish complete WCAG conformance. Dedicated manual screen-reader and browser-zoom verification remain separate activities.
+Automated checks do not establish complete WCAG conformance. Manual screen-reader and 200% browser-zoom checks were not performed in this verification cycle.
 
 ---
 
 ## 12. Evaluation Traceability
 
-| Evaluation criterion        | Implementation and evidence                                                                                                |
-| --------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| Code Quality                | Separated business policies, provider adapters, validation, scheduler lifecycle and automated lint                         |
-| Security                    | Workspace isolation, secure sessions, OAuth protection, validated AI actions, payment signatures and transactional records |
-| Efficiency                  | Deterministic AI paths, bounded retries, lazy loading, duplicate-action prevention and measured benchmarks                 |
-| Testing                     | 125 verified CI tests, additional local candidate tests, coverage enforcement and browser regression                       |
-| Accessibility               | Responsive layouts, keyboard support, focus restoration and automated axe verification                                     |
-| Problem Statement Alignment | Persistent autonomous execution, contextual decisions, authorized tools, outcome verification and owner oversight          |
+| Evaluation criterion        | Implementation and current evidence                                                                                                                                                                                                       |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Code Quality                | Application-wide lint, formatting and documentation integrity passed; shared Copilot instruction contracts and portable MySQL/MariaDB behavior. Remaining large modules are listed in [evaluation evidence](docs/EVALUATION_EVIDENCE.md). |
+| Security                    | Workspace authorization, session/CSRF safeguards, payment verification, OAuth boundaries, provider isolation, passing dependency audits and no leaks detected in the latest one-commit Gitleaks scan.                                     |
+| Efficiency                  | Tested deterministic paths, lazy-loaded routes, bounded provider work, 27.5% lower largest Linux CI chunk and error-free CI microbenchmarks.                                                                                              |
+| Testing                     | 128/128 combined tests, 81.62% backend line, 72.20% branch and 80.73% function coverage; browser and database-engine regressions passed.                                                                                                  |
+| Accessibility               | 27 automated states with zero axe violations and review notices; manual screen-reader and 200% zoom reviews remain outstanding.                                                                                                           |
+| Problem Statement Alignment | Persistent observe → policy → act → verify → adapt/escalate recovery loop demonstrated using isolated synthetic Demo Mode data.                                                                                                           |
 
 See [Detailed Evaluation Evidence](docs/EVALUATION_EVIDENCE.md).
 
@@ -516,9 +511,14 @@ Production requires authorized environment configuration, HTTPS, private databas
 - Cash-flow predictions depend on recorded information and assumptions.
 - Automated tests do not guarantee the absence of defects.
 - The current hosted application uses MilesWeb. Organizer acceptance of the hosting destination must be confirmed against the submission requirements.
-- The local engineering candidate requires successful CI and hosted acceptance before it can be described as a deployed release.
+- The owner reports that the MariaDB compatibility correction was deployed and the previously failing hosted Copilot now works. This is owner-reported operational evidence; workflow #24 independently verifies CI, not the hosted Copilot journey.
+- The current public application is hosted on MilesWeb, not Cloud Run. Confirm organizer hosting eligibility before submission; no Cloud Run deployment is claimed.
 
 No recovered revenue, customer adoption or measured commercial impact is claimed without supporting evidence.
+
+### Competition repository checks
+
+At the verified application revision before this documentation-only update, GitHub metadata recorded a public repository with one branch (`main`) and a reported size of 963 KB. The tracked tree contained 134 files and approximately 2.17 MB of file content. These figures describe that revision and measurement method; recheck GitHub's size after publishing documentation changes. The stated competition limit is below 10 MB.
 
 ---
 

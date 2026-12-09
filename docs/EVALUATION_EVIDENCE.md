@@ -1,82 +1,112 @@
-# PromptWars Evaluation Evidence
+# PromptWars evaluation evidence
 
-## Challenge
+## Challenge and verified revision
 
 **Challenge 1 — Autonomous Systems: Build an AI Agent That Gets Things Done.**
 
-DuesPilot is a business operations agent for receivables and workforce workflows. Its intended loop is observe → evaluate policy → plan → execute authorized actions → verify outcomes → adapt or escalate. Buyer claims do not settle balances; payment provider verification and ledger updates remain separate steps. Demo provider effects are simulated and do not establish live delivery or settlement.
+DuesPilot is designed for Indian MSME owners who coordinate receivables, buyer communication and small-workforce operations without dedicated collection teams. The primary challenge story is invoice recovery; workforce and payroll tools support the same owner persona.
 
-## Architecture and agent loop
+The application source verified by CI is commit [`7fcde3918a9784467b101486b4a2b974ae65d582`](https://github.com/sumit1004/Duespilot-Prompt-War/commit/7fcde3918a9784467b101486b4a2b974ae65d582). [Workflow #24](https://github.com/sumit1004/Duespilot-Prompt-War/actions/runs/48409908327) passed its MySQL checks and MariaDB compatibility jobs. This document records evidence for that application revision; the current documentation-only edits have not themselves been committed or run through CI.
+
+## Agent architecture and autonomous loop
 
 ```mermaid
 flowchart LR
-  Web[React workspace] --> API[Express API, session and CSRF]
-  API --> Policy[Workspace authorization and approval policy]
-  Policy --> Agent[Deterministic handlers or bounded Gemini reasoning]
-  Agent --> Tools[Allowlisted Gmail, WhatsApp, invoice, task and payment tools]
-  Tools --> Verify[Provider callbacks, replies and business-state checks]
-  Verify --> DB[(MySQL business ledger and activity)]
-  Verify --> Next[Next action or owner review]
-  Next --> Agent
+  Trigger[Overdue invoice or buyer event] --> Observe[Read workspace and invoice context]
+  Observe --> Policy{Consent, eligibility and approval policy}
+  Policy -->|Blocked or uncertain| Review[Owner review with reason]
+  Policy -->|Eligible| Reason{Routine or ambiguous?}
+  Reason -->|Routine| Deterministic[Deterministic handler]
+  Reason -->|Ambiguous| Gemini[Bounded Gemini interpretation]
+  Deterministic --> Validate[Validate allowlisted tool and workspace]
+  Gemini --> Validate
+  Validate -->|Approval required| Review
+  Validate -->|Authorized| Act[Send eligible follow-up or create/reuse link]
+  Review -->|Owner approves eligible action| Act
+  Act --> Outcome[Observe provider reply or payment event]
+  Outcome --> Verified{Provider-backed settlement verified?}
+  Verified -->|Yes| Ledger[Update transactional MySQL ledger]
+  Verified -->|No| State[Persist commitment, delivery state or exception]
+  Ledger --> Settled{Fully settled?}
+  Settled -->|Yes| Stop[Stop routine collection]
+  Settled -->|No| Adapt[Recalculate next action]
+  State --> Adapt
+  Adapt --> Trigger
 ```
 
-```mermaid
-sequenceDiagram
-  participant Trigger as Schedule or incoming event
-  participant Agent as DuesPilot agent
-  participant Policy as Workspace policy
-  participant Provider as Authorized provider
-  participant Ledger as MySQL ledger
-  participant Owner as Workspace owner
-  Trigger->>Agent: New overdue invoice or buyer reply
-  Agent->>Agent: Read invoice and conversation context
-  Agent->>Policy: Check eligibility, consent and approval rules
-  Policy-->>Agent: Allow, require approval, or block
-  alt Authorized action
-    Agent->>Provider: Send approved follow-up or create payment link
-    Provider-->>Agent: Delivery or provider result
-    Agent->>Ledger: Persist action and verification evidence
-    Ledger-->>Agent: Current balance and next due action
-    Agent->>Agent: Adapt schedule or stop on verified settlement
-  else Ambiguous or sensitive action
-    Agent->>Owner: Create review item with a concise reason
-  end
-```
+The model proposes structured interpretations; backend policy and authorization decide whether an action is permitted. Buyer payment claims do not change invoice balances. The Demo walkthrough uses synthetic records and simulated provider effects; it demonstrates application state transitions, not real delivery or settlement. See the [demo guide](DEMO.md) and [agent design](AGENT_DESIGN.md).
 
-The diagrams describe the implemented architecture and intended control flow. External provider delivery, real account authorization, and public deployment still require owner configuration and live verification.
+## Six evaluation criteria
 
-## Evaluation evidence
+### 1. Code Quality
 
-| Criterion                   | Implementation and source                                                                                                                                                                                                                                    | Evidence                                                                                                                                                                                    | Remaining limitation                                                                                                                 |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Code quality                | Shared Copilot examples and intent classification live in `shared/copilot-instructions.js`; `backend/operations.js` and `frontend/src/Operations.jsx` consume the same definition. `scripts/check-docs.js` catches merge scars and repeated README sections. | Application-wide ESLint, formatting and documentation integrity checks passed. Both MySQL and MariaDB integration suites passed against current source.                                     | Large agent, payment and operations modules still contain multiple responsibilities; no broad refactor was attempted.                |
-| Security                    | Existing workspace authorization, QA provider isolation, OAuth, CSRF, session and payment safeguards were preserved. The MariaDB CI job uses disposable loopback credentials and no live providers.                                                          | Payment, tenant-isolation and provider-fixture suites passed. Both dependency audits reported zero vulnerabilities; frontend private-marker scan passed across 16 assets.                   | Gitleaks was not available for scanning the uncommitted candidate. The earlier full-history scan only covers the published baseline. |
-| Efficiency                  | Shared deterministic Copilot classifications keep supported examples out of Gemini reasoning. The live invoice command uses a focused, workspace-scoped query instead of computing unrelated financial summaries.                                            | The local build's largest chunk is 362.68 kB (111.26 kB gzip). Deterministic-path and duplicate-execution assertions pass. Current local benchmark had zero errors.                         | Benchmark is a small local microbenchmark; no hosted latency or controlled before/after performance improvement is claimed.          |
-| Testing                     | Regression coverage includes all six visible Copilot samples in isolated Demo Mode, plus the existing payment, recovery, workforce and security scenarios. CI adds a MariaDB 11.4 integration job.                                                           | 67 unit tests and 61 integration tests passed on MySQL; the 61 integration tests also passed on MariaDB. Combined coverage: 128 passed, 81.70% lines, 71.89% branches and 80.73% functions. | Coverage remains below aspirational 90–95% targets. The uncommitted candidate has no GitHub workflow result.                         |
-| Accessibility               | Existing responsive navigation, labels, focus handling, dialogs and reduced-motion behavior are preserved.                                                                                                                                                   | Fresh Playwright accessibility run checked 27 states: zero axe violations and zero review notices. Browser regression passed.                                                               | Manual screen-reader testing and manual 200% browser-zoom review were not performed.                                                 |
-| Problem statement alignment | `backend/agent.js`, `backend/jobs.js`, `backend/ledger.js` and `backend/demoWorkflow.js` support observe → policy → act → verify → adapt/escalate. The demo Copilot exposes all six sample prompts.                                                          | MySQL and MariaDB integration runs verify the demo workflow and all six Copilot examples against persisted synthetic workspace data; no external provider was contacted.                    | Demo provider effects are simulated. Live delivery and hosted worker restart behavior need separate verification.                    |
+- **Implementation:** Shared Copilot instructions, explicit policy/ledger boundaries, provider adapters, focused outstanding-invoice queries, portable database locking, and documentation integrity validation.
+- **Source:** [`shared/copilot-instructions.js`](https://github.com/sumit1004/Duespilot-Prompt-War/blob/7fcde3918a9784467b101486b4a2b974ae65d582/shared/copilot-instructions.js), [`backend/agent.js`](https://github.com/sumit1004/Duespilot-Prompt-War/blob/7fcde3918a9784467b101486b4a2b974ae65d582/backend/agent.js), [`backend/policy.js`](https://github.com/sumit1004/Duespilot-Prompt-War/blob/7fcde3918a9784467b101486b4a2b974ae65d582/backend/policy.js), [`backend/ledger.js`](https://github.com/sumit1004/Duespilot-Prompt-War/blob/7fcde3918a9784467b101486b4a2b974ae65d582/backend/ledger.js), [`scripts/check-docs.js`](https://github.com/sumit1004/Duespilot-Prompt-War/blob/7fcde3918a9784467b101486b4a2b974ae65d582/scripts/check-docs.js).
+- **Regression tests:** [`copilot-instruction.test.js`](../tests/copilot-instruction.test.js), [`database-and-jobs.integration.js`](../tests/database-and-jobs.integration.js), [`documentation.test.js`](../tests/documentation.test.js).
+- **Measured evidence:** Application-wide ESLint, formatting and documentation integrity passed in workflow #24. Both MySQL and MariaDB integration jobs passed.
+- **Remaining limitation:** Agent, payment, route and operations modules still have multiple responsibilities. The sprint favored regression-safe targeted fixes over broad decomposition.
 
-## Service status
+### 2. Security
 
-| Service                                                  | Status in source                                                                                        | Configuration or live-verification limit                                                                  |
-| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| Gemini reasoning and image extraction                    | Existing implementation retained; offline tests disable provider access.                                | Live requests require owner API credentials and are not part of automated CI.                             |
-| Gmail SMTP/IMAP                                          | Existing integration retained.                                                                          | Live delivery and inbox synchronization require owner-authorized mail configuration.                      |
-| Firebase Authentication                                  | Implemented with web client and server-side token verification; fixture tested.                         | Firebase project, web app and Admin SDK configuration required.                                           |
-| Google Workspace OAuth, Sheets, Drive, Calendar and Docs | Shared OAuth and service routes/UI are implemented; crypto and formula-safety fixtures pass.            | Google OAuth client, APIs, scopes, redirect URI and token-encryption key required for live authorization. |
-| Google Maps                                              | Attendance map and integration status UI implemented.                                                   | Restricted Maps key and enabled Maps APIs required.                                                       |
-| Gemini Audio                                             | Copilot microphone/transcription path implemented.                                                      | Browser microphone permission and Gemini configuration required.                                          |
-| Firebase Cloud Messaging                                 | Deferred. Settings communicates the pending state; no working registration/delivery control is claimed. | FCM registration storage and event delivery are not implemented.                                          |
-| Google Gmail REST API                                    | Deferred. Existing SMTP/IMAP remains the supported integration.                                         | No Gmail REST adapter is claimed.                                                                         |
-| Automatic Calendar synchronization                       | Deferred. Explicit per-record calendar actions are implemented.                                         | No background synchronization worker is claimed.                                                          |
-| Google Antigravity                                       | Development environment/tooling, not a runtime integration.                                             | No Antigravity-specific feature is claimed in the application.                                            |
+- **Implementation:** Workspace-scoped authorization, session regeneration, CSRF and origin checks, schema validation, parameterized SQL, encrypted Workspace refresh tokens, OAuth state replay protection, provider-signed payment verification, idempotency, upload validation and separate synthetic Demo sessions.
+- **Source:** [`SECURITY.md`](../SECURITY.md), [`backend/auth.js`](https://github.com/sumit1004/Duespilot-Prompt-War/blob/7fcde3918a9784467b101486b4a2b974ae65d582/backend/auth.js), [`backend/googleWorkspace.js`](https://github.com/sumit1004/Duespilot-Prompt-War/blob/7fcde3918a9784467b101486b4a2b974ae65d582/backend/googleWorkspace.js), [`backend/razorpay.js`](https://github.com/sumit1004/Duespilot-Prompt-War/blob/7fcde3918a9784467b101486b4a2b974ae65d582/backend/razorpay.js), [`tests/qa.js`](https://github.com/sumit1004/Duespilot-Prompt-War/blob/7fcde3918a9784467b101486b4a2b974ae65d582/tests/qa.js).
+- **Regression tests:** [`agent-security.integration.js`](../tests/agent-security.integration.js), [`razorpay.integration.js`](../tests/razorpay.integration.js), [`google-workspace.integration.js`](../tests/google-workspace.integration.js), [`qa-guard.test.js`](../tests/qa-guard.test.js).
+- **Measured evidence:** Both dependency audits reported zero vulnerabilities; the frontend secret-marker scan passed; Gitleaks reported no leaks in workflow #24. The latest Gitleaks log reports **one commit scanned**, so workflow #24 is not claimed as a full-history scan. `SECURITY.md` records an earlier local full-history scan of 14 reachable commits; its exact revision is not pinned there.
+- **Remaining limitation:** Automated security checks are not a penetration test. Live provider security and hosting configuration require separate owner-controlled review.
 
-Setup steps and environment variable names are maintained in [Google integration setup](GOOGLE_INTEGRATIONS.md) and `backend/.env.example`. Never place credentials in frontend configuration or test fixtures.
+### 3. Efficiency
 
-## Published release and local candidate
+- **Implementation:** Deterministic paths for supported routine requests, bounded Gemini work, controlled retries, duplicate-action protection, eligible payment-link reuse, lazy-loaded routes, focused invoice queries and scheduler shutdown handling.
+- **Source:** [`backend/agent.js`](https://github.com/sumit1004/Duespilot-Prompt-War/blob/7fcde3918a9784467b101486b4a2b974ae65d582/backend/agent.js), [`backend/jobs.js`](https://github.com/sumit1004/Duespilot-Prompt-War/blob/7fcde3918a9784467b101486b4a2b974ae65d582/backend/jobs.js), [`frontend/src/Entry.jsx`](https://github.com/sumit1004/Duespilot-Prompt-War/blob/7fcde3918a9784467b101486b4a2b974ae65d582/frontend/src/Entry.jsx), [`tests/benchmark.js`](../tests/benchmark.js).
+- **Regression tests:** [`autopilot.integration.js`](../tests/autopilot.integration.js), [`database-and-jobs.integration.js`](../tests/database-and-jobs.integration.js), [`copilot-instruction.test.js`](../tests/copilot-instruction.test.js).
+- **Measured evidence:** Comparable Linux CI builds recorded a largest JavaScript chunk change from 862.42 kB to 624.94 kB; latest gzip size 178.48 kB, about 27.5% lower. Workflow #24 microbenchmarks had zero errors: 100,000 money/date iterations, median 0.05332 ms and p95 0.11756 ms; 100 Express health requests, median 0.542665 ms and p95 1.680511 ms.
+- **Remaining limitation:** These are CI build and microbenchmark measurements, not hosted production-load measurements. No query-count reduction is claimed.
 
-The latest published source baseline is `e096bdb44721da97d1cf2cfba15f35b16c408457`; its [quality run 48391265157](https://github.com/sumit1004/Duespilot-Prompt-War/actions/runs/48391265157) passed. The protected `v1.1.0-stable` tag remains at `c8c52b704110a4c45a1b4e3398c4ab698bebf9f7`, and `v1.0.0-stable` remains at `cb1420ab9df3b0a62022db210595f07816ab5bd8`.
+### 4. Testing
 
-This local uncommitted candidate is based on `e096bdb`. Its fresh test counts, coverage, browser and accessibility results are recorded in [Testing](TESTING.md). Candidate CI requires an owner-approved commit; no push or deployment has been made.
+- **Implementation:** Unit, isolated database integration, MySQL/MariaDB compatibility, browser, accessibility, security regression, coverage, secret scanning, dependency audits, build and benchmark checks run in CI.
+- **Source and test references:** [`tests/`](../tests/), [`ci.yml`](../.github/workflows/ci.yml), [MySQL checks job](https://github.com/sumit1004/Duespilot-Prompt-War/actions/runs/48409908327/job/148682338582), [MariaDB job](https://github.com/sumit1004/Duespilot-Prompt-War/actions/runs/48409908327/job/148682337906).
+- **Measured evidence:** 67/67 unit tests; 61/61 MySQL integration tests; 128/128 combined, zero failed or skipped; 61/61 MariaDB 11.4 integration tests run separately. Backend coverage: 81.62% line, 72.20% branch and 80.73% function. Browser and accessibility regression passed.
+- **Improvements over prior evidence:** The current CI source is tied to workflow #24 and commit `7fcde39`; the former 125-test published result and later “uncommitted candidate” wording are superseded. Earlier 108, 115 and 125 counts remain historical only.
+- **Remaining limitation:** Backend coverage is below aspirational 90–95% goals. Coverage figures do not represent frontend coverage.
 
-In the previous sprint, read-only checks of the MilesWeb landing page, liveness and database readiness returned HTTP 200 and attendance returned HTTP 503. Hosted end-to-end acceptance and organizer approval for the hosting URL remain outstanding. The local Demo journey exercises simulated provider effects. See [deployment and rollback](../DEPLOYMENT.md).
+### 5. Accessibility
+
+- **Implementation:** Responsive navigation and layouts, semantic forms and controls, keyboard support, focus handling and reduced-motion support.
+- **Source and tests:** [`frontend/src`](https://github.com/sumit1004/Duespilot-Prompt-War/tree/7fcde3918a9784467b101486b4a2b974ae65d582/frontend/src), [`browser.js`](../tests/browser.js), [`ui-redesign.js`](../tests/ui-redesign.js), [`accessibility.js`](../tests/accessibility.js).
+- **Measured evidence:** Workflow #24 accessibility and responsive regression passed across 27 states with zero automated axe violations and zero axe review notices.
+- **Remaining limitation:** Manual screen-reader testing and manual 200% browser-zoom review were not performed. Automated axe checks alone do not prove full WCAG 2.2 AA conformance.
+
+### 6. Problem Statement Alignment
+
+- **Implementation:** The recovery workflow observes overdue invoices and buyer events, applies business policy, chooses deterministic or bounded Gemini interpretation, validates workspace-authorized tools, records outcomes, verifies provider-backed settlements and adapts, stops or escalates.
+- **Source:** [`backend/agent.js`](https://github.com/sumit1004/Duespilot-Prompt-War/blob/7fcde3918a9784467b101486b4a2b974ae65d582/backend/agent.js), [`backend/jobs.js`](https://github.com/sumit1004/Duespilot-Prompt-War/blob/7fcde3918a9784467b101486b4a2b974ae65d582/backend/jobs.js), [`backend/ledger.js`](https://github.com/sumit1004/Duespilot-Prompt-War/blob/7fcde3918a9784467b101486b4a2b974ae65d582/backend/ledger.js), [`backend/demoWorkflow.js`](https://github.com/sumit1004/Duespilot-Prompt-War/blob/7fcde3918a9784467b101486b4a2b974ae65d582/backend/demoWorkflow.js), [`docs/DEMO.md`](DEMO.md).
+- **Regression tests:** [`autopilot.integration.js`](../tests/autopilot.integration.js), [`integration.js`](../tests/integration.js), [`browser.js`](../tests/browser.js).
+- **Measured evidence:** The isolated demo browser journey and database tests verify synthetic recovery state changes, Copilot queries, reset, exit and session/workspace isolation. No real provider call is made by the demo.
+- **Remaining limitation:** Demo provider effects are simulated. The owner reports that the deployed MilesWeb Copilot works after the MariaDB correction, but workflow #24 is CI evidence and does not independently verify the hosted Copilot journey. Organizer eligibility for MilesWeb remains to be confirmed; no Cloud Run hosting is claimed.
+
+## Production compatibility case study
+
+The main QA job uses MySQL 8.4 and a separate job checks MariaDB 11.4. The hosted Copilot encountered a MariaDB error because a workforce settings lock used MySQL-specific `FOR UPDATE OF s` syntax. The implementation now locks the intended settings row with a portable strategy and uses compatible reminder JSON querying. SQL error classification and shared Copilot instruction definitions were corrected, and all six visible Copilot examples have integration assertions. Workflow #24 passed all 61 integration cases on each database engine. This verifies the exercised compatibility paths, not every MySQL/MariaDB difference. The owner reports the correction was deployed and the previously failing hosted Copilot works.
+
+## Google and Firebase service status
+
+| Service                                           | Source status                                                                                          | Live-verification boundary                                                                                            |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| Gemini reasoning, image extraction and audio      | Implemented; offline/fixture tests are used in CI.                                                     | Live calls require owner configuration and are not made by automated tests.                                           |
+| Gmail SMTP/IMAP                                   | Existing integration retained.                                                                         | Live delivery and synchronization require authorized mail configuration; this is not Gmail REST.                      |
+| Firebase Authentication                           | Web sign-in and server-side ID-token verification implemented; fixture-tested.                         | Firebase project, authorized domain and Admin SDK configuration required.                                             |
+| Workspace OAuth, Sheets, Drive, Docs and Calendar | Shared authorization and user-facing actions implemented; provider fixtures cover selected boundaries. | Google consent, enabled APIs, scopes, callbacks and token-encryption configuration required for live provider access. |
+| Google Maps                                       | Optional attendance map and configuration status.                                                      | Restricted Maps key required; GPS is location evidence, not proof of physical presence.                               |
+| Firebase Cloud Messaging                          | Deferred.                                                                                              | No browser push registration or delivery is claimed.                                                                  |
+| Gmail REST API                                    | Deferred; SMTP/IMAP is preserved.                                                                      | No REST adapter is claimed.                                                                                           |
+| Automatic Calendar synchronization                | Deferred; explicit record-based calendar actions are available.                                        | No background sync worker is claimed.                                                                                 |
+| Google Antigravity                                | Development tooling.                                                                                   | Not a runtime integration.                                                                                            |
+
+## Deployment and repository boundary
+
+The public application URL is [duespilot.herositepro.com](https://duespilot.herositepro.com/), hosted on MilesWeb. The owner reports manually deploying the verified runtime and built frontend after the MariaDB fix. The hosted Copilot outcome is owner-reported, not an independent CI assertion. Confirm organizer hosting eligibility before submission.
+
+At the verified application revision before this documentation-only update, GitHub metadata recorded public visibility, one branch (`main`) and a repository size of 963 KB. The tracked tree contained 134 files and approximately 2.17 MB of content. Recheck GitHub-reported repository size after publishing the documentation update; local Git object storage is a different measurement. The competition limit is below 10 MB.
+
+No official category weights or self-assigned competition scores are provided here. See [testing commands and coverage details](TESTING.md) for reproduction instructions.

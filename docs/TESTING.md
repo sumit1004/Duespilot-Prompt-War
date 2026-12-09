@@ -1,38 +1,107 @@
-# Testing and evidence
+# Testing and verification evidence
 
-## Published baseline
+## Latest verified application source
 
-The latest verified source commit before this local candidate is `e096bdb44721da97d1cf2cfba15f35b16c408457`. GitHub [quality run 48391265157](https://github.com/sumit1004/Duespilot-Prompt-War/actions/runs/48391265157) passed 125 tests, with 81.51% line, 72.01% branch and 80.34% function coverage. Browser and accessibility regression, audits, Gitleaks, frontend secret scanning, production build and benchmark also passed in that workflow. The protected `v1.1.0-stable` tag remains on `c8c52b704110a4c45a1b4e3398c4ab698bebf9f7`.
+- **Commit:** `7fcde3918a9784467b101486b4a2b974ae65d582`
+- **GitHub Actions:** [workflow #24](https://github.com/sumit1004/Duespilot-Prompt-War/actions/runs/48409908327), completed successfully.
+- **MySQL 8.4 checks job:** [job 148682338582](https://github.com/sumit1004/Duespilot-Prompt-War/actions/runs/48409908327/job/148682338582).
+- **MariaDB 11.4 compatibility job:** [job 148682337906](https://github.com/sumit1004/Duespilot-Prompt-War/actions/runs/48409908327/job/148682337906).
 
-## Current local candidate — 10 December 2026
+Both jobs completed. Evidence below is tied to this workflow and commit. Demo provider effects are simulated; CI does not establish live Google, Gmail, Gemini, Razorpay or WhatsApp connectivity.
 
-These are fresh local results from the uncommitted working tree based on `e096bdb`. They are not a new CI run. Tests used only the isolated `duespilot_final_qa` schema on loopback MySQL 8 and a disposable local MariaDB 11.4.9 instance. Automated provider behavior was isolated by `tests/qa.js`; no production records or live provider accounts were used.
+## Workflow #24 results
 
-| Check                                 | Current result                                                                                        |
-| ------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| Offline unit tests                    | 67 passed, 0 failed, 0 skipped                                                                        |
-| MySQL integration suite               | 61 passed, 0 failed, 0 skipped                                                                        |
-| MariaDB 11.4 integration suite        | 61 passed, 0 failed, 0 skipped                                                                        |
-| Combined MySQL coverage suite         | 128 passed, 0 failed, 0 skipped                                                                       |
-| Backend coverage                      | 81.70% lines, 71.89% branches, 80.73% functions; enforced floors 80%, 71%, 79%                        |
-| Browser regression                    | Passed                                                                                                |
-| Accessibility and responsive checks   | 27 states; 0 axe violations, 0 manual-review notices                                                  |
-| Lint, format, documentation integrity | Passed                                                                                                |
-| Production build                      | Passed; largest minified JavaScript chunk 362.68 kB (111.26 kB gzip)                                  |
-| Frontend secret-marker scan           | Passed across 16 generated assets                                                                     |
-| Full and production dependency audits | 0 vulnerabilities reported in each                                                                    |
-| Benchmark                             | 0 errors; money/date median 0.0334 ms, p95 0.0638 ms; loopback health median 0.3875 ms, p95 1.3437 ms |
-| QA initialization                     | Passed against both isolated QA servers                                                               |
+| Check                                   |                                                       Result |
+| --------------------------------------- | -----------------------------------------------------------: |
+| Offline unit tests                      |                               67 passed, 0 failed, 0 skipped |
+| MySQL integration tests                 |                               61 passed, 0 failed, 0 skipped |
+| Combined MySQL test and coverage suite  |                              128 passed, 0 failed, 0 skipped |
+| Backend line coverage                   |                                          81.62% (floor: 80%) |
+| Backend branch coverage                 |                                          72.20% (floor: 71%) |
+| Backend function coverage               |                                          80.73% (floor: 79%) |
+| MariaDB 11.4 integration tests          |                               61 passed, 0 failed, 0 skipped |
+| Browser regression                      |                                                       Passed |
+| Accessibility and responsive regression |            27 states; 0 axe violations; 0 axe review notices |
+| Application-wide lint                   |                                    Passed with zero warnings |
+| Documentation integrity and formatting  |                                                       Passed |
+| Full and production-only `npm audit`    |                           0 vulnerabilities reported by each |
+| Production build                        |                                                       Passed |
+| Frontend secret-marker scan             |                                                       Passed |
+| Gitleaks                                | No leaks detected; latest run log reports one commit scanned |
+| Deterministic benchmark                 |                                                     0 errors |
 
-The MariaDB run exercises the workforce settings lock and JSON reminder query syntax against MariaDB 11.4.9. The MySQL integration and coverage runs exercise the same application behavior on MySQL. All six visible Copilot sample instructions now have response assertions in the isolated Demo integration flow.
+The MariaDB run repeats the same 61 integration cases against MariaDB and is not added to the 128-test MySQL combined total. The latest Gitleaks result is not described as a full-history scan. `SECURITY.md` separately records an earlier local Gitleaks 8.30.0 scan of 14 reachable commits; that earlier scope does not establish a full-history scan for the current revision.
 
-Two complete MySQL coverage runs before the final server-error unit test passed 127/127 (81.69% lines, 71.92–71.93% branches, 80.73% functions). The final 128-test coverage run passed with the results above. Browser regression passed twice; accessibility passed once across 27 states.
+## Backend module coverage
 
-The benchmark is a small local microbenchmark, not production load evidence. No controlled before/after performance claim is made. Manual screen-reader testing and manual 200% browser-zoom review were not performed. A Gitleaks executable was unavailable for scanning this uncommitted working tree; the published baseline's full-history scan passed in workflow 48391265157, but that historical result does not cover these local changes.
+Coverage is backend-only. Lower-coverage modules are included rather than hidden.
+
+| Backend module             | Line coverage |
+| -------------------------- | ------------: |
+| `domain.js`                |       100.00% |
+| `demo.js`                  |        97.89% |
+| `jobs.js`                  |        96.88% |
+| `ledger.js`                |        95.99% |
+| `auth.js`                  |        92.91% |
+| `workforce/service.js`     |        92.80% |
+| `googleWorkspace.js`       |        87.21% |
+| `agent.js`                 |        84.13% |
+| `razorpay.js`              |        81.26% |
+| `routes.js`                |        77.73% |
+| `ingest.js`                |        77.32% |
+| `server.js`                |        73.47% |
+| `operations.js`            |        71.03% |
+| `workforce/whatsappWeb.js` |        67.90% |
+| `attendanceGateway.js`     |        65.96% |
+
+The aggregate backend coverage is 81.62% lines, 72.20% branches and 80.73% functions. Per-file line percentages and aggregate branch/function percentages have different denominators; they are reported as measured, not added together.
+
+## Regression areas
+
+Tests exercise security and business outcomes across:
+
+- Workspace isolation, session lifecycle, CSRF and unauthorized requests.
+- Autonomous recovery eligibility, policy/approval boundaries, deterministic Copilot paths, buyer intent and escalation.
+- Signed payment verification, duplicate/replayed events, partial/full settlement, refunds, exact paise accounting and rollback.
+- Database initialization, locking, scheduler overlap/shutdown and MySQL/MariaDB compatibility.
+- Invoice ingestion, image/file validation and manual review.
+- Workforce tasks, attendance, payroll and WhatsApp acknowledgement ordering.
+- Google OAuth state, scope, token handling and controlled provider fixtures.
+- Demo entry, isolated sessions, simulated workflow, Copilot, reset and exit.
+
+Representative tests: [`agent-security.integration.js`](../tests/agent-security.integration.js), [`autopilot.integration.js`](../tests/autopilot.integration.js), [`razorpay.integration.js`](../tests/razorpay.integration.js), [`database-and-jobs.integration.js`](../tests/database-and-jobs.integration.js), [`google-workspace.integration.js`](../tests/google-workspace.integration.js), [`browser.js`](../tests/browser.js) and [`ui-redesign.js`](../tests/ui-redesign.js).
+
+## Accessibility and performance evidence
+
+The Playwright/axe suite checked 27 states and reported zero axe violations and zero axe review notices. This does not establish full WCAG conformance. Manual screen-reader testing and manual 200% browser-zoom review were not performed.
+
+Across the recorded comparable Linux CI builds, the largest JavaScript chunk changed from 862.42 kB to 624.94 kB; the latest gzip size was 178.48 kB. The recorded reduction is approximately 27.5%. These build measurements are not mixed with local Windows results.
+
+Workflow #24's CI microbenchmarks:
+
+| Operation               | Iterations |      Median |         P95 | Errors |
+| ----------------------- | ---------: | ----------: | ----------: | -----: |
+| Money and date helpers  |    100,000 |  0.05332 ms |  0.11756 ms |      0 |
+| Express health endpoint |        100 | 0.542665 ms | 1.680511 ms |      0 |
+
+These are controlled CI microbenchmarks, not hosted production load tests. No SQL query-count improvement is claimed.
+
+## Verification history
+
+| Release evidence          | Combined tests | Scope                             |
+| ------------------------- | -------------: | --------------------------------- |
+| Earlier release           |            108 | Earlier unit/integration baseline |
+| Intermediate release      |            115 | Earlier unit/integration baseline |
+| Previous verified release |            125 | Workflow #22, commit `e096bdb`    |
+| Latest verified release   |            128 | Workflow #24, commit `7fcde39`    |
+
+Historical results are kept for context and are not presented as current. MariaDB's repeated 61 integration tests are not added to the combined total.
 
 ## Reproduce locally
 
-Run from the canonical checkout in a PowerShell session dedicated to QA. Use only a loopback schema ending in `_qa` or `_test`; the test guard rejects the configured application database and remote hosts. Install dependencies with `npm.cmd ci` if needed. If Chromium is unavailable, install it using `npx.cmd playwright install chromium`.
+Use Node.js 24.12.0 or newer (workflow #24 used Node.js 24.15.0). For database tests, use a dedicated loopback MySQL schema ending in `_qa` or `_test`; never use the owner’s business database. The QA harness checks the schema and host and isolates provider credentials and background jobs. Stop if `npm run db:qa` fails.
+
+From PowerShell in the canonical checkout:
 
 ```powershell
 $env:DB_NAME = 'duespilot_final_qa'
@@ -53,8 +122,7 @@ npm.cmd run benchmark
 npm.cmd audit
 npm.cmd audit --omit=dev
 git diff --check
-gitleaks git --redact --log-opts='--all' --gitleaks-ignore-path .gitleaksignore .
 Remove-Item Env:DB_NAME, Env:DB_HOST, Env:DB_PORT -ErrorAction SilentlyContinue
 ```
 
-The database port can be changed to the disposable MariaDB service port when checking MariaDB compatibility. Stop if QA initialization fails. Generated builds, test reports and disposable database files must remain ignored and must not be committed. Demo provider effects are simulated and do not establish live delivery or settlement.
+`db:qa` initializes the isolated QA schema; it is not a production initialization command. Automated provider access is disabled or replaced with deterministic fixtures. Live-provider smoke tests require separate owner authorization and are not part of this matrix. If Chromium is missing, install it with `npx.cmd playwright install chromium` in the QA environment.
