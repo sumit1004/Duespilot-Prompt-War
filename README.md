@@ -22,24 +22,24 @@ Workforce coordination, payroll visibility and cash-flow intelligence support th
 
 The published application baseline has passed the complete GitHub Actions quality workflow.
 
-| Engineering metric | Verified CI result |
-| --- | ---: |
-| Unit tests | 64/64 |
-| Integration tests | 61/61 |
-| Combined automated tests | 125/125 |
-| Failed or skipped tests | 0 |
-| Backend line coverage | 81.51% |
-| Backend branch coverage | 72.01% |
-| Backend function coverage | 80.34% |
-| Browser regression | Passed |
-| Accessibility states audited | 27 |
-| Automated axe violations | 0 |
-| Axe manual-review notices | 0 |
-| Reported dependency vulnerabilities | 0 |
-| Lint and formatting | Passed |
-| Production build | Passed |
-| Frontend secret scanning | Passed |
-| Linux CI largest JS chunk reduction | 27.5% |
+| Engineering metric                  | Verified CI result |
+| ----------------------------------- | -----------------: |
+| Unit tests                          |              64/64 |
+| Integration tests                   |              61/61 |
+| Combined automated tests            |            125/125 |
+| Failed or skipped tests             |                  0 |
+| Backend line coverage               |             81.51% |
+| Backend branch coverage             |             72.01% |
+| Backend function coverage           |             80.34% |
+| Browser regression                  |             Passed |
+| Accessibility states audited        |                 27 |
+| Automated axe violations            |                  0 |
+| Axe manual-review notices           |                  0 |
+| Reported dependency vulnerabilities |                  0 |
+| Lint and formatting                 |             Passed |
+| Production build                    |             Passed |
+| Frontend secret scanning            |             Passed |
+| Linux CI largest JS chunk reduction |              27.5% |
 
 **Verified baseline commit:** `e096bdb44721da97d1cf2cfba15f35b16c408457`
 
@@ -157,20 +157,20 @@ flowchart TD
 
 ### Context-Aware Decisions
 
-| Observed context | Agent behavior |
-| --- | --- |
-| Eligible overdue invoice | Prepare or send an authorized reminder |
-| Buyer requests balance | Respond using current invoice records |
-| Buyer requests invoice document | Prepare an authorized resend |
-| Buyer requests payment link | Create or reuse an eligible payment link |
-| Buyer promises payment | Record commitment and schedule follow-up |
-| Buyer claims payment | Seek verification without changing the ledger prematurely |
-| Buyer disputes invoice | Hold inappropriate collection actions and request review |
-| Verified partial payment | Update the remaining balance |
-| Verified full settlement | Stop routine collection actions |
-| Missed commitment | Create an owner review item |
-| Provider failure | Apply controlled retry or review policy |
-| Uncertain authorization | Prevent execution and escalate |
+| Observed context                | Agent behavior                                            |
+| ------------------------------- | --------------------------------------------------------- |
+| Eligible overdue invoice        | Prepare or send an authorized reminder                    |
+| Buyer requests balance          | Respond using current invoice records                     |
+| Buyer requests invoice document | Prepare an authorized resend                              |
+| Buyer requests payment link     | Create or reuse an eligible payment link                  |
+| Buyer promises payment          | Record commitment and schedule follow-up                  |
+| Buyer claims payment            | Seek verification without changing the ledger prematurely |
+| Buyer disputes invoice          | Hold inappropriate collection actions and request review  |
+| Verified partial payment        | Update the remaining balance                              |
+| Verified full settlement        | Stop routine collection actions                           |
+| Missed commitment               | Create an owner review item                               |
+| Provider failure                | Apply controlled retry or review policy                   |
+| Uncertain authorization         | Prevent execution and escalate                            |
 
 ### Hybrid Intelligence
 
@@ -256,19 +256,19 @@ Routine supported commands use deterministic logic. Live AI interpretation and v
 
 ## 6. Google Ecosystem
 
-| Google technology | Role |
-| --- | --- |
-| Google Antigravity | AI-assisted engineering, debugging and iteration |
-| Gemini API | Context-aware reasoning and structured interpretation |
-| Gemini multimodal capabilities | Invoice and document understanding |
-| Gemini Audio | Configured voice-to-text interaction |
-| Gmail | Buyer communication through SMTP/IMAP |
-| Firebase Authentication | Google sign-in and identity integration |
-| Google Sheets API | Spreadsheet import and export |
-| Google Drive API | Authorized document and report operations |
-| Google Docs API | Editable business reports |
-| Google Calendar API | Supported payment commitments and task deadlines |
-| Google Maps | Optional attendance visualization |
+| Google technology              | Role                                                  |
+| ------------------------------ | ----------------------------------------------------- |
+| Google Antigravity             | AI-assisted engineering, debugging and iteration      |
+| Gemini API                     | Context-aware reasoning and structured interpretation |
+| Gemini multimodal capabilities | Invoice and document understanding                    |
+| Gemini Audio                   | Configured voice-to-text interaction                  |
+| Gmail                          | Buyer communication through SMTP/IMAP                 |
+| Firebase Authentication        | Google sign-in and identity integration               |
+| Google Sheets API              | Spreadsheet import and export                         |
+| Google Drive API               | Authorized document and report operations             |
+| Google Docs API                | Editable business reports                             |
+| Google Calendar API            | Supported payment commitments and task deadlines      |
+| Google Maps                    | Optional attendance visualization                     |
 
 Google sign-in and Workspace authorization are separate operations.
 
@@ -302,21 +302,21 @@ flowchart LR
 
 ### Technology Stack
 
-| Layer | Technology |
-| --- | --- |
-| Frontend | React, Vite, JavaScript, CSS |
-| Backend | Node.js, Express |
-| Database | MySQL, mysql2 |
-| AI | Google Gemini SDK |
-| Scheduling | node-cron |
-| Authentication | bcrypt, express-session, Firebase |
-| Communication | Gmail SMTP/IMAP, WhatsApp Web |
-| Payments | Razorpay |
-| Documents | PDFKit, PDF parsing, SheetJS |
-| Validation | Zod |
-| Security | Helmet, CSRF checks, rate limiting |
-| Testing | Node test runner, Supertest, Playwright, axe |
-| Continuous integration | GitHub Actions |
+| Layer                  | Technology                                   |
+| ---------------------- | -------------------------------------------- |
+| Frontend               | React, Vite, JavaScript, CSS                 |
+| Backend                | Node.js, Express                             |
+| Database               | MySQL, mysql2                                |
+| AI                     | Google Gemini SDK                            |
+| Scheduling             | node-cron                                    |
+| Authentication         | bcrypt, express-session, Firebase            |
+| Communication          | Gmail SMTP/IMAP, WhatsApp Web                |
+| Payments               | Razorpay                                     |
+| Documents              | PDFKit, PDF parsing, SheetJS                 |
+| Validation             | Zod                                          |
+| Security               | Helmet, CSRF checks, rate limiting           |
+| Testing                | Node test runner, Supertest, Playwright, axe |
+| Continuous integration | GitHub Actions                               |
 
 The project separates application interfaces, business policies, provider integrations, database operations and engineering verification.
 
@@ -371,10 +371,10 @@ DuesPilot minimizes unnecessary external API usage through deterministic reasoni
 
 ### Verified Frontend Optimization
 
-| Environment | Earlier largest JS chunk | Optimized chunk |
-| --- | ---: | ---: |
-| Local Windows | 513.18 kB | 362.68 kB |
-| Linux CI | 862.42 kB | 624.94 kB |
+| Environment   | Earlier largest JS chunk | Optimized chunk |
+| ------------- | -----------------------: | --------------: |
+| Local Windows |                513.18 kB |       362.68 kB |
+| Linux CI      |                862.42 kB |       624.94 kB |
 
 The largest Linux CI JavaScript chunk decreased by approximately **27.5%**.
 
@@ -438,14 +438,14 @@ Automated checks do not establish complete WCAG conformance. Dedicated manual sc
 
 ## 12. Evaluation Traceability
 
-| Evaluation criterion | Implementation and evidence |
-| --- | --- |
-| Code Quality | Separated business policies, provider adapters, validation, scheduler lifecycle and automated lint |
-| Security | Workspace isolation, secure sessions, OAuth protection, validated AI actions, payment signatures and transactional records |
-| Efficiency | Deterministic AI paths, bounded retries, lazy loading, duplicate-action prevention and measured benchmarks |
-| Testing | 125 verified CI tests, additional local candidate tests, coverage enforcement and browser regression |
-| Accessibility | Responsive layouts, keyboard support, focus restoration and automated axe verification |
-| Problem Statement Alignment | Persistent autonomous execution, contextual decisions, authorized tools, outcome verification and owner oversight |
+| Evaluation criterion        | Implementation and evidence                                                                                                |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Code Quality                | Separated business policies, provider adapters, validation, scheduler lifecycle and automated lint                         |
+| Security                    | Workspace isolation, secure sessions, OAuth protection, validated AI actions, payment signatures and transactional records |
+| Efficiency                  | Deterministic AI paths, bounded retries, lazy loading, duplicate-action prevention and measured benchmarks                 |
+| Testing                     | 125 verified CI tests, additional local candidate tests, coverage enforcement and browser regression                       |
+| Accessibility               | Responsive layouts, keyboard support, focus restoration and automated axe verification                                     |
+| Problem Statement Alignment | Persistent autonomous execution, contextual decisions, authorized tools, outcome verification and owner oversight          |
 
 See [Detailed Evaluation Evidence](docs/EVALUATION_EVIDENCE.md).
 
